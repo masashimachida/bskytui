@@ -8,9 +8,15 @@ interface RawAuthor {
   avatar?: string
 }
 
+interface RawStrongRef {
+  uri: string
+  cid: string
+}
+
 interface RawPostRecord {
   text: string
   createdAt: string
+  reply?: { root: RawStrongRef; parent: RawStrongRef }
 }
 
 interface RawImagesEmbed {
@@ -255,6 +261,12 @@ export function toPostSummary(post: RawPostView): PostSummary {
     viewerRepostUri: post.viewer?.repost,
     quotedPost: extractQuotedPost(post.embed),
     linkCard: extractExternalEmbed(post.embed),
+    replyRef: post.record.reply
+      ? {
+          root: { uri: post.record.reply.root.uri, cid: post.record.reply.root.cid },
+          parent: { uri: post.record.reply.parent.uri, cid: post.record.reply.parent.cid },
+        }
+      : undefined,
   }
 }
 

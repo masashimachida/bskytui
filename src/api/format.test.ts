@@ -600,3 +600,23 @@ describe('postWebUrl', () => {
     expect(postWebUrl(result)).toBe('https://bsky.app/profile/did:plc:abc/post/xyz123')
   })
 })
+
+describe('toPostSummary replyRef', () => {
+  it('record.replyがあればreplyRefにroot/parentのuri・cidを入れる', () => {
+    const post = {
+      ...rawPostView,
+      record: {
+        ...rawPostView.record,
+        reply: { root: { uri: 'at://p/root', cid: 'cid-root' }, parent: { uri: 'at://p/parent', cid: 'cid-parent' } },
+      },
+    }
+    expect(toPostSummary(post as never).replyRef).toEqual({
+      root: { uri: 'at://p/root', cid: 'cid-root' },
+      parent: { uri: 'at://p/parent', cid: 'cid-parent' },
+    })
+  })
+
+  it('record.replyが無ければreplyRefはundefined', () => {
+    expect(toPostSummary(rawPostView as never).replyRef).toBeUndefined()
+  })
+})

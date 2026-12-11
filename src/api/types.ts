@@ -39,6 +39,19 @@ export interface PostSummary {
   viewerRepostUri?: string
   quotedPost?: QuotedPost
   linkCard?: LinkCard
+  // 返信投稿ならrecord.replyのroot/parent参照。/replyでrootを正しく引き継ぐために使う。
+  replyRef?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } }
+}
+
+export interface ProfileSummary {
+  author: Author
+  description?: string
+  followersCount: number
+  followsCount: number
+  postsCount: number
+  followingUri?: string
+  muted: boolean
+  blockingUri?: string
 }
 
 export interface TimelineItem {

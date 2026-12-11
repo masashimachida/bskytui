@@ -1,7 +1,8 @@
 import type { AtpClient } from './atp-client.js'
-import { toNotificationItem, toPostSummary, toTimelineItems } from './format.js'
+import { toAuthor, toNotificationItem, toPostSummary, toTimelineItems } from './format.js'
+import { flattenThread } from './thread.js'
 import { sanitizeText } from './sanitize.js'
-import type { FeedInfo, NotificationItem, PostSummary, TimelineItem } from './types.js'
+import type { FeedInfo, NotificationItem, PostSummary, ProfileSummary, TimelineItem } from './types.js'
 
 const GET_POSTS_CHUNK_SIZE = 25
 
@@ -12,7 +13,7 @@ function subjectUriForNotification(n: NotificationItem): string | undefined {
   if (n.reason === 'like' || n.reason === 'repost') return n.reasonSubjectUri
   // reasonSubjectは自分のリポストレコードを指すので、元投稿はlike/repostレコードのsubjectから辿る
   if (n.reason === 'like-via-repost' || n.reason === 'repost-via-repost') return n.recordSubjectUri
-  if (n.reason === 'quote' || n.reason === 'reply') return n.uri
+  if (n.reason === 'quote' || n.reason === 'reply' || n.reason === 'mention') return n.uri
   return undefined
 }
 
@@ -305,4 +306,23 @@ export async function toggleBlock(
     record: { $type: BLOCK_COLLECTION, subject: targetDid, createdAt: new Date().toISOString() },
   })
   return { blockingUri: data.uri }
+}
+
+export async function fetchThread(client: AtpClient, uri: string): Promise<{ posts: PostSummary[]; currentIndex: number }> {
+  const res = await client.getPostThread({ uri })
+  return flattenThread(res.data.thread)
+}
+
+export async function fetchProfile(client: AtpClient, actor: string): Promise<ProfileSummary> {
+  const { data: p } = await client.getProfile({ actor })
+  return {
+    author: toAuthor(p as never),
+    description: p.description ? sanitizeText(p.description) : undefined,
+    followersCount: p.followersCount ?? 0,
+    followsCount: p.followsCount ?? 0,
+    postsCount: p.postsCount ?? 0,
+    followingUri: p.viewer?.following,
+    muted: p.viewer?.muted ?? false,
+    blockingUri: p.viewer?.blocking,
+  }
 }

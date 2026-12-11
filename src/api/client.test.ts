@@ -16,6 +16,8 @@ import {
   deletePost,
   dedupeTimelineItems,
   countNewTimelineItems,
+  fetchProfile,
+  fetchThread,
   groupNotificationItems,
 } from './client.js'
 import { toTimelineItems } from './format.js'
@@ -181,6 +183,22 @@ describe('fetchAuthorFeed', () => {
 })
 
 describe('fetchNotifications', () => {
+  it('mention通知はメンションした投稿(n.uri)をsubjectPostとして取得する', async () => {
+    const notifications = [
+      { uri: 'at://p/mentioning', author, reason: 'mention', isRead: false, indexedAt: '2026-08-01T00:00:00.000Z' },
+    ]
+    const getPosts = vi.fn(async ({ uris }: { uris: string[] }) => ({
+      data: { posts: uris.map((uri) => ({ ...rawPost, uri })) },
+    }))
+    const client = fakeClient({
+      listNotifications: vi.fn(async () => ({ data: { cursor: undefined, notifications } })) as never,
+      getPosts: getPosts as never,
+    })
+    const page = await fetchNotifications(client)
+    expect(getPosts).toHaveBeenCalledWith({ uris: ['at://p/mentioning'] })
+    expect(page.items[0].subjectPost?.uri).toBe('at://p/mentioning')
+  })
+
   it('空配列でも正しく返す', async () => {
     const page = await fetchNotifications(fakeClient())
     expect(page.items).toEqual([])
@@ -921,5 +939,49 @@ describe('groupNotificationItems', () => {
     const result = groupNotificationItems(items)
     expect(result).toHaveLength(2)
     expect(result[0]?.additionalAuthors?.map((a) => a.handle)).toEqual(['b.bsky.social'])
+  })
+})
+
+describe('fetchProfile', () => {
+  it('getProfileの結果をProfileSummaryに変換する', async () => {
+    const client = fakeClient({
+      getProfile: vi.fn(async () => ({
+        data: {
+          did: 'did:plc:x',
+          handle: 'x.bsky.social',
+          displayName: 'エックス',
+          description: '自己紹介',
+          followersCount: 10,
+          followsCount: 20,
+          postsCount: 30,
+          viewer: { following: 'at://me/follow/1', muted: true, blocking: undefined },
+        },
+      })) as never,
+    })
+    const profile = await fetchProfile(client, 'x.bsky.social')
+    expect(profile).toEqual({
+      author: { did: 'did:plc:x', handle: 'x.bsky.social', displayName: 'エックス', avatarUrl: undefined },
+      description: '自己紹介',
+      followersCount: 10,
+      followsCount: 20,
+      postsCount: 30,
+      followingUri: 'at://me/follow/1',
+      muted: true,
+      blockingUri: undefined,
+    })
+  })
+})
+
+describe('fetchThread', () => {
+  it('getPostThreadの結果を親→本体→返信の順に平坦化する', async () => {
+    const node = (uri: string, extra: object = {}) => ({ post: { ...rawPost, uri }, ...extra })
+    const client = fakeClient({
+      getPostThread: vi.fn(async () => ({
+        data: { thread: node('at://p/cur', { parent: node('at://p/parent', { parent: node('at://p/root') }), replies: [node('at://p/r1')] }) },
+      })) as never,
+    })
+    const { posts, currentIndex } = await fetchThread(client, 'at://p/cur')
+    expect(posts.map((p) => p.uri)).toEqual(['at://p/root', 'at://p/parent', 'at://p/cur', 'at://p/r1'])
+    expect(currentIndex).toBe(2)
   })
 })
