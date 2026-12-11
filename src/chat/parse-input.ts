@@ -1,0 +1,44 @@
+export type CommandName =
+  | 'reply' | 'quote' | 'like' | 'rp' | 'delete' | 'thread' | 'profile'
+  | 'follow' | 'mute' | 'block' | 'open' | 'web' | 'img'
+  | 'tl' | 'notif' | 'feed' | 'back' | 'help' | 'logout' | 'quit'
+
+export type ParsedInput =
+  | { type: 'empty' }
+  | { type: 'post'; text: string }
+  | { type: 'command'; name: CommandName; id?: string; text?: string; arg?: string }
+  | { type: 'error'; message: string }
+
+const ID_WITH_TEXT: CommandName[] = ['reply', 'quote']
+const ID_ONLY: CommandName[] = ['like', 'rp', 'delete', 'thread', 'open', 'web', 'img']
+const OPTIONAL_ARG: CommandName[] = ['profile', 'feed']
+const NO_ARG: CommandName[] = ['tl', 'notif', 'back', 'help', 'logout', 'quit', 'follow', 'mute', 'block']
+
+export function parseInput(raw: string): ParsedInput {
+  const trimmed = raw.trim()
+  if (!trimmed) return { type: 'empty' }
+  if (trimmed.startsWith('//')) return { type: 'post', text: trimmed.slice(1) }
+  if (!trimmed.startsWith('/')) return { type: 'post', text: trimmed }
+
+  const match = /^\/(\S+)\s*([\s\S]*)$/.exec(trimmed)!
+  const typedName = match[1]
+  const name = typedName.toLowerCase() as CommandName
+  const rest = match[2].trim()
+
+  if (ID_WITH_TEXT.includes(name)) {
+    const m = /^(\S+)\s*([\s\S]*)$/.exec(rest)
+    if (!m) return { type: 'error', message: `IDを指定してください: /${name} ID 本文` }
+    if (!m[2].trim()) return { type: 'error', message: `本文がありません: /${name} ID 本文` }
+    return { type: 'command', name, id: m[1], text: m[2].trim() }
+  }
+  if (ID_ONLY.includes(name)) {
+    const id = rest.split(/\s+/)[0]
+    if (!id) return { type: 'error', message: `IDを指定してください: /${name} ID` }
+    return { type: 'command', name, id }
+  }
+  if (OPTIONAL_ARG.includes(name)) {
+    return rest ? { type: 'command', name, arg: rest } : { type: 'command', name }
+  }
+  if (NO_ARG.includes(name)) return { type: 'command', name }
+  return { type: 'error', message: `不明なコマンド: /${typedName} — /help で一覧` }
+}
