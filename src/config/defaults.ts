@@ -32,6 +32,7 @@ export const DEFAULT_DISPLAY: Config['display'] = {
 
 export const DEFAULT_BEHAVIOR: Config['behavior'] = {
   confirmDelete: true,
+  mouseScroll: false,
 }
 
 export const DEFAULT_CONFIG: Config = {

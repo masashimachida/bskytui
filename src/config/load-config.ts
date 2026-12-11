@@ -12,37 +12,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseKeymap(raw: unknown, warnings: string[]): Config['keymap'] {
-  const result = { ...DEFAULT_KEYMAP }
-  if (!isPlainObject(raw)) return result
-
-  const usedBy = new Map<string, string[]>()
-  for (const action of Object.keys(DEFAULT_KEYMAP) as Array<keyof Config['keymap']>) {
-    const value = raw[action]
-    if (value === undefined) {
-      usedBy.set(result[action], [...(usedBy.get(result[action]) ?? []), action])
-      continue
-    }
-    if (typeof value !== 'string' || value.length !== 1) {
-      warnings.push(`keymap.${action}: 1文字のキーではないため既定値を使用します`)
-      usedBy.set(result[action], [...(usedBy.get(result[action]) ?? []), action])
-      continue
-    }
-    result[action] = value
-    usedBy.set(value, [...(usedBy.get(value) ?? []), action])
-  }
-
-  for (const [key, actions] of usedBy) {
-    if (actions.length <= 1) continue
-    warnings.push(`keymap: キー "${key}" が複数のアクション(${actions.join(', ')})に割り当てられているため既定値を使用します`)
-    for (const action of actions) {
-      result[action as keyof Config['keymap']] = DEFAULT_KEYMAP[action as keyof Config['keymap']]
-    }
-  }
-
-  return result
-}
-
 function parseDisplay(raw: unknown, warnings: string[]): Config['display'] {
   const result = { ...DEFAULT_DISPLAY }
   if (!isPlainObject(raw)) return result
@@ -94,6 +63,14 @@ function parseBehavior(raw: unknown, warnings: string[]): Config['behavior'] {
     }
   }
 
+  if (raw.mouseScroll !== undefined) {
+    if (typeof raw.mouseScroll === 'boolean') {
+      result.mouseScroll = raw.mouseScroll
+    } else {
+      warnings.push('behavior.mouseScroll: true/falseではないため既定値を使用します')
+    }
+  }
+
   return result
 }
 
@@ -115,7 +92,7 @@ export function parseConfig(yamlText: string): ParseConfigResult {
 
   const warnings: string[] = []
   const config: Config = {
-    keymap: parseKeymap(parsed.keymap, warnings),
+    keymap: DEFAULT_KEYMAP,
     display: parseDisplay(parsed.display, warnings),
     behavior: parseBehavior(parsed.behavior, warnings),
   }

@@ -32,6 +32,7 @@ export interface DisplayConfig {
 
 export interface BehaviorConfig {
   confirmDelete: boolean
+  mouseScroll: boolean
 }
 
 export interface Config {

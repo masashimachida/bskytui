@@ -13,8 +13,6 @@ behavior:
   confirmDelete: false
 `
     const { config, warnings } = parseConfig(yaml)
-    expect(config.keymap.like).toBe('L')
-    expect(config.keymap.repost).toBe(DEFAULT_CONFIG.keymap.repost)
     expect(config.display.showImages).toBe(false)
     expect(config.display.dateFormat).toBe(DEFAULT_CONFIG.display.dateFormat)
     expect(config.behavior.confirmDelete).toBe(false)
@@ -34,27 +32,25 @@ behavior:
     expect(warnings.length).toBe(1)
   })
 
-  test('keymapの値が1文字の文字列でない場合そのフィールドのみデフォルトに戻す', () => {
-    const yaml = `
-keymap:
-  like: toolong
-  repost: R2
-`
-    const { config, warnings } = parseConfig(yaml)
-    expect(config.keymap.like).toBe(DEFAULT_CONFIG.keymap.like)
-    expect(config.keymap.repost).toBe(DEFAULT_CONFIG.keymap.repost)
-    expect(warnings.length).toBe(2)
+  test('keymapセクションは黙って無視し既定値のままにする', () => {
+    const { config, warnings } = parseConfig('keymap:\n  like: x\n')
+    expect(config.keymap).toEqual(DEFAULT_CONFIG.keymap)
+    expect(warnings).toEqual([])
   })
 
-  test('keymap内で同じキーが重複割り当てされた場合、重複した全エントリをデフォルトに戻す', () => {
-    const yaml = `
-keymap:
-  like: x
-  reply: x
-`
-    const { config, warnings } = parseConfig(yaml)
-    expect(config.keymap.like).toBe(DEFAULT_CONFIG.keymap.like)
-    expect(config.keymap.reply).toBe(DEFAULT_CONFIG.keymap.reply)
+  test('behavior.mouseScrollがtrueなら反映される', () => {
+    const { config, warnings } = parseConfig('behavior:\n  mouseScroll: true\n')
+    expect(config.behavior.mouseScroll).toBe(true)
+    expect(warnings).toEqual([])
+  })
+
+  test('behavior.mouseScrollの既定値はfalse', () => {
+    expect(parseConfig('').config.behavior.mouseScroll).toBe(false)
+  })
+
+  test('behavior.mouseScrollがboolean以外ならfalseに戻し警告する', () => {
+    const { config, warnings } = parseConfig('behavior:\n  mouseScroll: "yes"\n')
+    expect(config.behavior.mouseScroll).toBe(false)
     expect(warnings.length).toBe(1)
   })
 
