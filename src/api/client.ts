@@ -143,14 +143,24 @@ export function dedupeTimelineItems(items: TimelineItem[], seenUris: Set<string>
 
 // タイムライン自動更新の新着チェック用。実際にitems/seenUris/seenRootUrisを
 // 変更せず(dry run)、新着として表示されるはずの件数だけを返す。
+//
+// knownSliceKeys(表示中アイテムのsliceKey)を渡すと、ページ内で最初に現れる表示済みスライスより
+// 上(新しい側)だけを対象にする。それより下は表示済みの投稿より古いエントリなので新着ではない。
+// これが無いと、上の方のエントリが消えたり(リポスト取消・投稿削除など)、サーバーが返す件数が
+// limitより少なく揺れたりした際に、以前は1ページ目の範囲外だった古い投稿が繰り上がってきて
+// 未読として誤カウントされる。表示済みスライスが1つも見つからない(新着がページを埋め尽くした)
+// 場合は全件を対象にする。
 export function countNewTimelineItems(
   newPageItems: TimelineItem[],
   seenUris: Set<string>,
   seenRootUris?: Set<string>,
+  knownSliceKeys?: Set<string>,
 ): number {
+  const boundary = knownSliceKeys ? newPageItems.findIndex((it) => knownSliceKeys.has(it.sliceKey)) : -1
+  const candidates = boundary >= 0 ? newPageItems.slice(0, boundary) : newPageItems
   const dryRunSeenUris = new Set(seenUris)
   const dryRunSeenRootUris = seenRootUris ? new Set(seenRootUris) : undefined
-  return dedupeTimelineItems(newPageItems, dryRunSeenUris, dryRunSeenRootUris).length
+  return dedupeTimelineItems(candidates, dryRunSeenUris, dryRunSeenRootUris).length
 }
 
 const GROUPABLE_NOTIFICATION_REASONS: NotificationItem['reason'][] = [...REACTION_NOTIFICATION_REASONS, 'follow']

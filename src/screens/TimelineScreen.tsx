@@ -137,7 +137,8 @@ export function TimelineScreen({
     if (isLoadingMoreRef.current) return
     try {
       const page = await fetchTimeline(client, undefined)
-      const count = countNewTimelineItems(page.items, seenUrisRef.current, seenRootUrisRef.current)
+      const knownSliceKeys = new Set(latestStateRef.current.items.map((it) => it.sliceKey))
+      const count = countNewTimelineItems(page.items, seenUrisRef.current, seenRootUrisRef.current, knownSliceKeys)
       if (count > 0) setHasNewItems(true)
     } catch {
       // 黙って諦める

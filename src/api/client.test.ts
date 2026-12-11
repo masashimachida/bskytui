@@ -786,6 +786,32 @@ describe('countNewTimelineItems', () => {
     expect(countNewTimelineItems(newPage, seenUris, seenRootUris)).toBe(0)
   })
 
+  it('knownSliceKeysを渡すと、表示済みスライスより下(古い側)の未読アイテムはカウントしない', () => {
+    // 上の方のエントリが消えた(リポスト取消・削除など)り、サーバーが返す件数が揺れたりして、
+    // 以前は1ページ目の範囲外だった古い投稿zが繰り上がってきたケース
+    const seenUris = new Set(['at://p/a', 'at://p/b'])
+    const newPage = [makeItem('at://p/a'), makeItem('at://p/b'), makeItem('at://p/z')]
+    const knownSliceKeys = new Set(['at://p/a', 'at://p/b'])
+
+    expect(countNewTimelineItems(newPage, seenUris, undefined, knownSliceKeys)).toBe(0)
+  })
+
+  it('knownSliceKeysを渡しても、表示済みスライスより上(新しい側)の未読アイテムはカウントする', () => {
+    const seenUris = new Set(['at://p/a', 'at://p/b'])
+    const newPage = [makeItem('at://p/n'), makeItem('at://p/a'), makeItem('at://p/b'), makeItem('at://p/z')]
+    const knownSliceKeys = new Set(['at://p/a', 'at://p/b'])
+
+    expect(countNewTimelineItems(newPage, seenUris, undefined, knownSliceKeys)).toBe(1)
+  })
+
+  it('ページ内に表示済みスライスが1つも無ければ、全件を対象にカウントする', () => {
+    const seenUris = new Set(['at://p/a'])
+    const newPage = [makeItem('at://p/c'), makeItem('at://p/b')]
+    const knownSliceKeys = new Set(['at://p/a'])
+
+    expect(countNewTimelineItems(newPage, seenUris, undefined, knownSliceKeys)).toBe(2)
+  })
+
   it('呼び出し後もseenUris/seenRootUrisは変更されない(dry run)', () => {
     const seenUris = new Set(['at://p/a'])
     const seenRootUris = new Set(['at://p/a'])
