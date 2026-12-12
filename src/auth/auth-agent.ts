@@ -20,9 +20,20 @@ export function sessionEventToStoreAction(event: SessionEvent, session: AtpSessi
 // 延長(リフレッシュ)が拒否されたときの判断。同じログイン情報で複数のbskytuiを同時に動かすと、
 // 他方が先に延長して延長用トークンが入れ替わり、こちらの手元の古いトークンは拒否される。
 // その場合キーチェーンには他方が保存した新しいセッションがあるので、それに乗り換える。
-export function decideOnExpired(stored: StoredSession | null, failedRefreshJwt: string | undefined): 'recover' | 'logout' {
-  if (stored && stored.session.refreshJwt !== failedRefreshJwt) return 'recover'
-  return 'logout'
+// ただし乗り換えるのは同じアカウント・同じ接続先のものだけ。キーチェーンは1つしかないので、
+// 他方が別のアカウントでログインし直していることがある。それに乗り換えると、表示は元のアカウントのまま
+// 別のアカウントとして投稿してしまい、別のサーバーのトークンを今の接続先へ送ることにもなる。
+//   recover: 乗り換える / logout: ログアウトしてキーチェーンも消す /
+//   logout-keep-store: ログアウトするが、キーチェーンは他方のアカウントのものなので残す
+export function decideOnExpired(
+  stored: StoredSession | null,
+  current: { refreshJwt: string; did: string } | undefined,
+  serviceUrl: string,
+): 'recover' | 'logout' | 'logout-keep-store' {
+  // 起動直後で今のセッションがまだない: キーチェーンのものを使って延長し、それが拒否された
+  if (!stored || !current) return 'logout'
+  if (stored.serviceUrl !== serviceUrl || stored.session.did !== current.did) return 'logout-keep-store'
+  return stored.session.refreshJwt !== current.refreshJwt ? 'recover' : 'logout'
 }
 
 export function createAuthSession(serviceUrl: string, store: SessionStore, onExpired?: () => void): CredentialSession {
@@ -36,13 +47,14 @@ export function createAuthSession(serviceUrl: string, store: SessionStore, onExp
     }
     if (result.action === 'clear') {
       const stored = store.load()
-      if (stored && decideOnExpired(stored, current?.refreshJwt) === 'recover') {
+      const decision = decideOnExpired(stored, current, serviceUrl)
+      if (stored && decision === 'recover') {
         // 乗り換え先でも失敗したら、次はstoredとcurrentが同じになりログアウトに進む(無限に繰り返さない)
         current = stored.session
         credential.resumeSession(stored.session).catch(() => {})
         return
       }
-      store.clear()
+      if (decision === 'logout') store.clear()
       onExpired?.()
     }
   })

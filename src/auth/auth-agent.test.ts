@@ -18,17 +18,34 @@ describe('sessionEventToStoreAction', () => {
 })
 
 describe('decideOnExpired', () => {
-  const stored = (refreshJwt: string) => ({ serviceUrl: 'https://bsky.social', session: { refreshJwt } as never })
+  const SERVICE = 'https://bsky.social'
+  const stored = (refreshJwt: string, did = 'did:plc:me', serviceUrl = SERVICE) => ({
+    serviceUrl,
+    session: { refreshJwt, did } as never,
+  })
+  const current = { refreshJwt: 'old', did: 'did:plc:me' }
 
-  it('キーチェーンに別の(他のプロセスが延長した)セッションがあれば、それで復帰する', () => {
-    expect(decideOnExpired(stored('new'), 'old')).toBe('recover')
+  it('キーチェーンに同じアカウントの別の(他のプロセスが延長した)セッションがあれば、それで復帰する', () => {
+    expect(decideOnExpired(stored('new'), current, SERVICE)).toBe('recover')
   })
 
-  it('キーチェーンのセッションが失敗したものと同じなら、本当に切れたのでログアウト', () => {
-    expect(decideOnExpired(stored('old'), 'old')).toBe('logout')
+  it('キーチェーンのセッションが失敗したものと同じなら、本当に切れたのでログアウトしてキーチェーンも消す', () => {
+    expect(decideOnExpired(stored('old'), current, SERVICE)).toBe('logout')
   })
 
   it('キーチェーンが空ならログアウト', () => {
-    expect(decideOnExpired(null, 'old')).toBe('logout')
+    expect(decideOnExpired(null, current, SERVICE)).toBe('logout')
+  })
+
+  it('別のアカウントのセッションには乗り換えない(別アカウントで投稿してしまう・トークンを別サーバーへ送るのを防ぐ)。キーチェーンはそのアカウントのものなので消さない', () => {
+    expect(decideOnExpired(stored('new', 'did:plc:other'), current, SERVICE)).toBe('logout-keep-store')
+  })
+
+  it('同じアカウントでも接続先のサーバーが違うセッションには乗り換えない', () => {
+    expect(decideOnExpired(stored('new', 'did:plc:me', 'https://pds.example.com'), current, SERVICE)).toBe('logout-keep-store')
+  })
+
+  it('今のセッションがまだ分からない(起動直後に保存済みセッションの延長が拒否された)なら、それが切れたのでログアウト', () => {
+    expect(decideOnExpired(stored('new'), undefined, SERVICE)).toBe('logout')
   })
 })
