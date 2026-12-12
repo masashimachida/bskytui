@@ -33,6 +33,11 @@ async function fetchPostsByUri(client: AtpClient, uris: string[]): Promise<Map<s
   return byUri
 }
 
+// 表示済みの投稿のいいね数などを取り直す
+export async function fetchPosts(client: AtpClient, uris: string[]): Promise<PostSummary[]> {
+  return [...(await fetchPostsByUri(client, uris)).values()]
+}
+
 export interface Page<T> {
   items: T[]
   cursor?: string

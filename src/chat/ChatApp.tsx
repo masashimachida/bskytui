@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { Box, Text, useApp, useInput } from 'ink'
 import open from 'open'
-import { fetchFeed, fetchProfile, fetchTimeline, fetchUnreadCount } from '../api/client.js'
+import { fetchFeed, fetchPosts, fetchProfile, fetchTimeline, fetchUnreadCount } from '../api/client.js'
 import { HeaderBar } from '../components/HeaderBar.js'
 import { ImageViewScreen } from '../screens/ImageViewScreen.js'
 import { useConfig } from '../config/ConfigContext.js'
@@ -27,6 +27,7 @@ import type { Author, ImageAttachment, ProfileSummary } from '../api/types.js'
 import type { ExecuteContext, ExecuteEffect } from './execute.js'
 import type { StreamSource } from './sources/types.js'
 import { unreadNotice } from './unread-notice.js'
+import { visiblePostUris } from './stream-entry.js'
 import type { TypableMap } from './typable-map.js'
 
 const UNREAD_POLL_INTERVAL_MS = 60000
@@ -244,7 +245,17 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
       openUrl: async (url) => {
         await open(url)
       },
-      refresh: async () => (active ? active.source.refresh() : 0),
+      refresh: async () => {
+        // 新着を取りに行き、あわせて画面に見えている投稿のいいね数・リポスト数・返信数も取り直す
+        const uris = visiblePostUris(entries, scroll.offset, visibleCount)
+        const n = active ? await active.source.refresh() : 0
+        try {
+          for (const post of await fetchPosts(client, uris)) applyEffect({ type: 'update-post', post })
+        } catch {
+          // 数字の取り直しに失敗しても、新着の取得結果はそのまま知らせる
+        }
+        return n
+      },
     }
   }
 

@@ -12,3 +12,15 @@ export function imageLabel(post: PostSummary): string | undefined {
   if (post.hasVideo) return '[動画]'
   return undefined
 }
+
+// 画面に見えている投稿のuri(/refreshでいいね数などを取り直す対象)。offsetは下端から隠れている件数
+export function visiblePostUris(entries: StreamEntry[], offset: number, visibleCount: number): string[] {
+  const end = Math.max(0, entries.length - offset)
+  const start = Math.max(0, end - visibleCount)
+  const uris = new Set<string>()
+  for (const entry of entries.slice(start, end)) {
+    if (entry.kind === 'post') uris.add(entry.item.post.uri)
+    else if (entry.kind === 'notification' && entry.item.subjectPost) uris.add(entry.item.subjectPost.uri)
+  }
+  return [...uris]
+}
