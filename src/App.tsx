@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, Text, useApp, useInput } from 'ink'
+import { Box, useApp, useInput } from 'ink'
 import { InkPictureProvider } from 'ink-picture'
 import { createKeychainSessionStore } from './auth/session-store.js'
 import { createAuthSession, loginWithAppPassword, resumeAgent } from './auth/auth-agent.js'
@@ -8,6 +8,7 @@ import { ChatApp } from './chat/ChatApp.js'
 import { ConfigProvider } from './config/ConfigContext.js'
 import type { Config } from './config/types.js'
 import type { AtpClient } from './api/atp-client.js'
+import { Splash } from './components/Splash.js'
 
 export function App({ config }: { config: Config }) {
   const [client, setClient] = useState<AtpClient | null>(null)
@@ -70,7 +71,7 @@ export function App({ config }: { config: Config }) {
     <ConfigProvider config={config}>
       <InkPictureProvider config={{ pollIntervalMs: 3600000, cacheSize: 50 }}>
         <Box flexDirection="column">
-          {!sessionChecked && <Text dimColor>🦋起動中🦋</Text>}
+          {!sessionChecked && <Splash />}
           {sessionChecked && !client && (
             <LoginScreen onSubmit={handleLoginSubmit} onCancel={() => exit()} error={loginError} submitting={loggingIn} />
           )}
