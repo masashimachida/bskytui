@@ -1,5 +1,5 @@
 import type { AtpClient } from './atp-client.js'
-import { toAuthor, toNotificationItem, toPostSummary, toTimelineItems } from './format.js'
+import { showInFollowingFeed, toAuthor, toNotificationItem, toPostSummary, toTimelineItems } from './format.js'
 import { flattenThread } from './thread.js'
 import { sanitizeText } from './sanitize.js'
 import type { FeedInfo, NotificationItem, PostSummary, ProfileSummary, TimelineItem } from './types.js'
@@ -47,7 +47,9 @@ const PAGE_SIZE = 30
 
 export async function fetchTimeline(client: AtpClient, cursor?: string): Promise<Page<TimelineItem>> {
   const res = await client.getTimeline({ cursor, limit: PAGE_SIZE })
-  return { items: res.data.feed.flatMap((f) => toTimelineItems(f as never)), cursor: res.data.cursor }
+  // フォロー外への返信などは公式アプリと同じく出さない
+  const feed = res.data.feed.filter((f) => showInFollowingFeed(f as never, client.did ?? ''))
+  return { items: feed.flatMap((f) => toTimelineItems(f as never)), cursor: res.data.cursor }
 }
 
 export async function fetchAuthorFeed(client: AtpClient, actor: string, cursor?: string): Promise<Page<TimelineItem>> {

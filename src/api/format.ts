@@ -6,6 +6,8 @@ interface RawAuthor {
   handle: string
   displayName?: string
   avatar?: string
+  // 自分がこの人をフォローしていればフォローレコードのuri
+  viewer?: { following?: string }
 }
 
 interface RawStrongRef {
@@ -151,6 +153,8 @@ function isRawPostView(v: RawReplyPostRef): v is RawPostView {
 interface RawReplyRef {
   root: RawReplyPostRef
   parent: RawReplyPostRef
+  // 返信先の返信先の投稿者
+  grandparentAuthor?: RawAuthor
 }
 
 interface RawFeedViewPost {
@@ -268,6 +272,34 @@ export function toPostSummary(post: RawPostView): PostSummary {
         }
       : undefined,
   }
+}
+
+function isSelfOrFollowing(author: RawAuthor | undefined, userDid: string): boolean {
+  return !!author && (author.did === userDid || !!author.viewer?.following)
+}
+
+// フォロー中タイムラインに出すか。公式アプリ(bluesky-social/social-app の src/lib/api/feed-manip.ts、
+// FeedTuner.removeOrphans と followedRepliesOnly)と同じ判定にする:
+// - 返信先が見えない返信(削除・ブロック等)は出さない(リポストは除く)
+// - 返信は、返信した人が自分かフォロー中で、かつ自分のスレッドの続きであるか、
+//   返信先・その返信先・スレッドの起点の誰かが(本人以外で)自分かフォロー中のときだけ出す(リポストは除く)
+export function showInFollowingFeed(feedViewPost: RawFeedViewPost, userDid: string): boolean {
+  const { post, reply, reason } = feedViewPost
+  const isRepost = reason?.$type === 'app.bsky.feed.defs#reasonRepost'
+  const isReply = !!post.record.reply
+  if (!reply) return !isReply
+  if (!isRepost && !isRawPostView(reply.parent)) return false
+  if (!isReply || isRepost) return true
+
+  const author = post.author
+  const parentAuthor = isRawPostView(reply.parent) ? reply.parent.author : undefined
+  const rootAuthor = isRawPostView(reply.root) ? reply.root.author : undefined
+  const grandparentAuthor = reply.grandparentAuthor
+  if (!isSelfOrFollowing(author, userDid)) return false
+  const others = [parentAuthor, grandparentAuthor, rootAuthor].filter((a): a is RawAuthor => !!a && a.did !== author.did)
+  // 自分のスレッドの続き(返信先もその返信先も起点も本人)
+  if (others.length === 0) return true
+  return others.some((a) => isSelfOrFollowing(a, userDid))
 }
 
 export function toTimelineItems(feedViewPost: RawFeedViewPost): TimelineItem[] {
