@@ -11,7 +11,7 @@ import { StreamView } from './components/StreamView.js'
 import { deleteById, execute } from './execute.js'
 import { extractWheelEvents } from './mouse.js'
 import { parseInput } from './parse-input.js'
-import { isAtTop } from './scroll-state.js'
+import { isAtTop, pageStep } from './scroll-state.js'
 import { currentScroll, currentView, initialNavState, navReducer } from './nav-state.js'
 import { addNew, clearMark, dividerIndex } from './new-marks.js'
 import { pushHistory } from './input-history.js'
@@ -167,9 +167,6 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
   const statusText = message ?? notice ?? ' '
   const statusColor =
     message === undefined && notice ? 'yellow' : askDelete ? '#FFA500' : status?.error || (!status && sourceError) ? 'red' : 'gray'
-  // メッセージがないときは、メッセージ行と入力欄との区切り線をまとめて隠す。
-  // ただし出し入れで流れが上下に跳ねないよう、隠している間も同じ行数を空けておく
-  const hasStatus = statusText.trim() !== ''
   // Escで消せるメッセージがあるか(未読の知らせは消せない。これがあるだけなら空欄のEscは前の表示へ戻る)
   const hasMessage = message !== undefined
   const availableRows = Math.max(3, rows - HEADER_ROWS - STATUS_BLOCK_ROWS - INPUT_FIXED_ROWS - inputLines - SAFETY_ROWS - newBelowRows)
@@ -281,17 +278,13 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
       for (const effect of result.effects) applyEffect(effect)
       setStatus(result.status ? { text: result.status, error: !result.ok } : null)
       if (result.ok) setInputGen((g) => g + 1)
+      // 一覧(/help・/feed)は、それを見ながら打ったコマンドが通ったら閉じる。
+      // 失敗(IDの打ち間違いなど)なら、打ち直せるよう出したままにする
+      if (result.ok && !result.effects.some((e) => e.type === 'show-overlay')) setOverlay(null)
     } finally {
       setBusy(false)
     }
   }
-
-  useInput(
-    (_input, k) => {
-      if (k.escape) setOverlay(null)
-    },
-    { isActive: !!overlay && !images },
-  )
 
   useInput(
     (input, k) => {
@@ -303,7 +296,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
 
   useInput(
     (input, k) => {
-      const step = Math.max(1, visibleCount - 1)
+      const step = pageStep(visibleCount)
       const up = (n: number) => {
         // 最上部(または初回読み込み失敗で空)でのPageUpは、前回失敗していても過去の読み込みを再試行する
         if (entries.length === 0 || isAtTop(scroll, entries.length, visibleCount)) active?.source.loadOlder({ manual: true })
@@ -367,25 +360,20 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
           <Text color="#FFA500">↓ 新着{scroll.unseenBelow}件 (PageDown)</Text>
         </Box>
       )}
-      {!hasStatus && (
-        <>
-          <Text> </Text>
-          <Text> </Text>
-        </>
-      )}
       {/* メッセージ(削除の確認や「いいねしました」など)と入力欄を、線で投稿と区切る */}
       <Box borderStyle="single" borderColor="gray" borderTop borderBottom={false} borderLeft={false} borderRight={false} flexDirection="column">
-        {hasStatus && (
-          <Text color={statusColor} wrap="truncate-end">
-            {statusText}
-          </Text>
-        )}
+        {/* メッセージがなくても行と区切り線は常に出し、位置を固定する */}
+        <Text color={statusColor} wrap="truncate-end">
+          {statusText}
+        </Text>
         <ChatInput
           history={history}
           ids={() => typableMap.entries()}
-          separator={hasStatus}
+          separator
           hasMessage={hasMessage}
-          onDismiss={dismissMessage} key={inputGen} active={!busy && !images && !overlay && !askDelete} onSubmit={handleSubmit} onClear={() => {
+          hasOverlay={!!overlay}
+          onCloseOverlay={() => setOverlay(null)}
+          onDismiss={dismissMessage} key={inputGen} active={!busy && !images && !askDelete} onSubmit={handleSubmit} onClear={() => {
             setInputGen((g) => g + 1)
             dismissMessage()
           }}

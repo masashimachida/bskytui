@@ -37,7 +37,7 @@ export type ExecuteEffect =
   | { type: 'update-post'; post: PostSummary }
   | { type: 'remove-post'; uri: string }
   | { type: 'update-profile'; profile: ProfileSummary }
-  // /help や /feed 一覧。流れには差し込まず画面に重ねて表示し、Escで閉じる
+  // /help や /feed 一覧。流れには差し込まず画面に重ねて表示する。出したまま入力でき、空欄のEscかコマンドが通ったら閉じる
   | { type: 'show-overlay'; title: string; lines: string[] }
   | { type: 'open-images'; images: ImageAttachment[] }
   // 削除前の確認(y/n)を出す。yならdeleteByIdで削除する

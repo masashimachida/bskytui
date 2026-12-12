@@ -36,3 +36,8 @@ export function scrollReducer(state: ScrollState, action: ScrollAction): ScrollS
 export function isAtTop(state: ScrollState, total: number, visibleCount: number): boolean {
   return state.offset + visibleCount >= total
 }
+
+// PageUp/PageDownで動かす件数。1画面ぶん動かすと読んでいた位置を見失いやすいので半分にする
+export function pageStep(visibleCount: number): number {
+  return Math.max(1, Math.floor(visibleCount / 2))
+}

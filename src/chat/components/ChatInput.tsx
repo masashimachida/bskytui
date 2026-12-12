@@ -12,6 +12,8 @@ export function ChatInput({
   history,
   ids,
   hasMessage,
+  hasOverlay,
+  onCloseOverlay,
   separator,
   canGoBack,
   active,
@@ -29,6 +31,9 @@ export function ChatInput({
   separator: boolean
   // Escで消せるメッセージが出ているか
   hasMessage: boolean
+  // 一覧(/help・/feed)が出ているか。出ている間も入力でき、空欄のEscで閉じる
+  hasOverlay: boolean
+  onCloseOverlay: () => void
   // 戻れる表示があるとき、空欄でのEscの案内を出す
   canGoBack: boolean
   active: boolean
@@ -52,8 +57,9 @@ export function ChatInput({
         active={active}
         onSubmit={onSubmit}
         onCancel={(value) => {
-          const action = escapeAction(value, hasMessage)
+          const action = escapeAction(value, hasMessage, hasOverlay)
           if (action === 'clear') onClear()
+          else if (action === 'close-overlay') onCloseOverlay()
           else if (action === 'dismiss') onDismiss()
           else onBack()
         }}

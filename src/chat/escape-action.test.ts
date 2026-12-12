@@ -14,4 +14,13 @@ describe('escapeAction', () => {
   it('入力欄が空でメッセージもなければ前の表示に戻る', () => {
     expect(escapeAction('', false)).toBe('back')
   })
+
+  it('一覧(/help・/feed)が出ていれば、入力欄が空のとき一覧を閉じる(メッセージより先)', () => {
+    expect(escapeAction('', true, true)).toBe('close-overlay')
+    expect(escapeAction('', false, true)).toBe('close-overlay')
+  })
+
+  it('一覧が出ていても、打ちかけがあればまずクリア', () => {
+    expect(escapeAction('/feed z', false, true)).toBe('clear')
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialScrollState, isAtTop, scrollReducer } from './scroll-state.js'
+import { initialScrollState, isAtTop, pageStep, scrollReducer } from './scroll-state.js'
 
 describe('scrollReducer', () => {
   it('初期状態は最下部・新着0', () => {
@@ -36,5 +36,17 @@ describe('isAtTop', () => {
   it('隠れている下側+表示中の件数が全件以上なら最上部', () => {
     expect(isAtTop({ offset: 5, unseenBelow: 0 }, 20, 15)).toBe(true)
     expect(isAtTop({ offset: 4, unseenBelow: 0 }, 20, 15)).toBe(false)
+  })
+})
+
+describe('pageStep', () => {
+  it('PageUp/PageDownで動かす件数は、画面に見えている件数の半分', () => {
+    expect(pageStep(8)).toBe(4)
+    expect(pageStep(7)).toBe(3)
+  })
+
+  it('見えている件数が少なくても1件は動かす', () => {
+    expect(pageStep(1)).toBe(1)
+    expect(pageStep(0)).toBe(1)
   })
 })
