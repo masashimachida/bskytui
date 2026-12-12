@@ -9,11 +9,11 @@ export type ParsedInput =
   | { type: 'command'; name: CommandName; id?: string; text?: string; arg?: string }
   | { type: 'error'; message: string }
 
-const ID_WITH_TEXT: CommandName[] = ['reply', 'quote']
-const ID_ONLY: CommandName[] = ['like', 'rp', 'delete', 'thread', 'open', 'web', 'img']
-const OPTIONAL_ARG: CommandName[] = ['profile', 'feed']
+export const ID_WITH_TEXT: CommandName[] = ['reply', 'quote']
+export const ID_ONLY: CommandName[] = ['like', 'rp', 'delete', 'thread', 'open', 'web', 'img']
+export const OPTIONAL_ARG: CommandName[] = ['profile', 'feed']
 // よく使うコマンドの短縮形
-const ALIASES: Record<string, CommandName> = { r: 'reply', q: 'quote', l: 'like', t: 'thread', p: 'profile' }
+export const ALIASES: Record<string, CommandName> = { r: 'reply', q: 'quote', l: 'like', t: 'thread', p: 'profile' }
 
 const NO_ARG: CommandName[] = ['tl', 'notif', 'back', 'help', 'logout', 'quit', 'exit', 'refresh', 'follow', 'mute', 'block']
 

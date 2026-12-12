@@ -33,6 +33,11 @@ function transmit(url: string, write: (s: string) => void): Promise<number> {
   return promise
 }
 
+// 表示する前に端末へ送っておく(送り終えたら解決する)
+export function preloadKittyImage(url: string, write: (s: string) => void): Promise<number> {
+  return transmit(url, write)
+}
+
 // Inkの描画ツリー上での位置(0始まりの行・列)と、アプリ全体の高さ
 function layoutPosition(node: DOMElement): { row: number; col: number; appHeight: number } {
   let row = 0

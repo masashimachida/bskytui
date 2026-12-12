@@ -28,13 +28,16 @@ export function thumbLayout(
   aspectRatios: AspectRatio[],
   opts: { maxRows: number; maxCols: number; availableCols: number; cellWidth: number; cellHeight: number },
 ): { rows: number; widths: number[] } {
-  const widthsFor = (rows: number) => aspectRatios.map((ar) => thumbWidth(rows, ar, opts.cellWidth, opts.cellHeight, opts.maxCols))
+  // 上限で切り詰める前の列数。これが上限を超えるのに幅だけ切り詰めると、横長の画像が押しつぶされる
+  const rawWidthsFor = (rows: number) => aspectRatios.map((ar) => thumbWidth(rows, ar, opts.cellWidth, opts.cellHeight, Infinity))
   const total = (widths: number[]) => widths.reduce((a, b) => a + b, 0) + GAP * Math.max(0, widths.length - 1)
+  const fits = (widths: number[]) => total(widths) <= opts.availableCols && widths.every((w) => w <= opts.maxCols)
   let rows = Math.max(1, opts.maxRows)
-  let widths = widthsFor(rows)
-  while (rows > 1 && total(widths) > opts.availableCols) {
+  let widths = rawWidthsFor(rows)
+  while (rows > 1 && !fits(widths)) {
     rows--
-    widths = widthsFor(rows)
+    widths = rawWidthsFor(rows)
   }
-  return { rows, widths }
+  // 1行まで減らしても収まらない極端な横長だけは、上限で切り詰める
+  return { rows, widths: widths.map((w) => Math.min(w, opts.maxCols)) }
 }

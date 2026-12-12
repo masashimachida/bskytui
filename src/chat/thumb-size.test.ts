@@ -45,7 +45,18 @@ describe('thumbLayout', () => {
     expect(r.rows).toBeGreaterThanOrEqual(1)
   })
 
-  it('1枚あたりの列数はmaxColsで頭打ち', () => {
-    expect(thumbLayout([{ width: 10, height: 1 }], { maxRows: 4, maxCols: 30, availableCols: 100, cellWidth: 10, cellHeight: 20 }).widths).toEqual([30])
+  it('1枚あたりの列数がmaxColsを超えるなら行数を減らす(10:1を4行だと80列 → 1行20列)', () => {
+    expect(thumbLayout([{ width: 10, height: 1 }], { maxRows: 4, maxCols: 30, availableCols: 100, cellWidth: 10, cellHeight: 20 })).toEqual({
+      rows: 1,
+      widths: [20],
+    })
+  })
+
+  it('横長で幅が上限を超えるなら、幅だけ切り詰めず行数を減らして縦横比を保つ', () => {
+    // 画像表示(/img)の枠: 127列×58行、セル16×34。16:9を58行にすると219列必要
+    const r = thumbLayout([wide], { maxRows: 58, maxCols: 127, availableCols: 127, cellWidth: 16, cellHeight: 34 })
+    expect(r.widths[0]).toBeLessThanOrEqual(127)
+    const shown = r.widths[0] / (r.rows * (34 / 16))
+    expect(Math.abs(shown - 16 / 9)).toBeLessThan(0.05)
   })
 })

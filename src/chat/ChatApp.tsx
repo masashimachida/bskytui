@@ -26,6 +26,7 @@ import type { AtpClient } from '../api/atp-client.js'
 import type { Author, ImageAttachment, ProfileSummary } from '../api/types.js'
 import type { ExecuteContext, ExecuteEffect } from './execute.js'
 import type { StreamSource } from './sources/types.js'
+import { unreadNotice } from './unread-notice.js'
 import type { TypableMap } from './typable-map.js'
 
 const UNREAD_POLL_INTERVAL_MS = 60000
@@ -158,13 +159,19 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
     if (!currentSourceError) setDismissedError(undefined)
   }, [currentSourceError])
   const sourceError = active?.source.error !== dismissedError ? active?.source.error : undefined
-  const statusText = askDelete
+  // ほかに出すものがないときは、未読通知の件数を知らせる(Escでは消えない。/notifで見れば消える)
+  const notice = unreadNotice(unreadCount)
+  const message = askDelete
     ? `${askDelete} を削除しますか？ (y/n)`
-    : (status?.text ?? sourceError ?? (active?.source.loading ? '読み込み中...' : ' '))
-  const statusColor = askDelete ? '#FFA500' : status?.error || (!status && sourceError) ? 'red' : 'gray'
+    : (status?.text ?? sourceError ?? (active?.source.loading ? '読み込み中...' : undefined))
+  const statusText = message ?? notice ?? ' '
+  const statusColor =
+    message === undefined && notice ? 'yellow' : askDelete ? '#FFA500' : status?.error || (!status && sourceError) ? 'red' : 'gray'
   // メッセージがないときは、メッセージ行と入力欄との区切り線をまとめて隠す。
   // ただし出し入れで流れが上下に跳ねないよう、隠している間も同じ行数を空けておく
   const hasStatus = statusText.trim() !== ''
+  // Escで消せるメッセージがあるか(未読の知らせは消せない。これがあるだけなら空欄のEscは前の表示へ戻る)
+  const hasMessage = message !== undefined
   const availableRows = Math.max(3, rows - HEADER_ROWS - STATUS_BLOCK_ROWS - INPUT_FIXED_ROWS - inputLines - SAFETY_ROWS - newBelowRows)
 
   // 最上部まで来たら(画面が埋まっていない場合も)過去を読み込む
@@ -338,7 +345,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
         <ImageViewScreen images={images} initialIndex={0} onBack={() => setImages(null)} />
       ) : (
         <ChatBody>
-      <HeaderBar label={viewLabel(view)} count={unreadCount} />
+      <HeaderBar label={viewLabel(view)} />
       {overlay ? (
         <Overlay title={overlay.title} lines={overlay.lines} rows={availableRows} />
       ) : (
@@ -375,7 +382,9 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
         )}
         <ChatInput
           history={history}
+          ids={() => typableMap.entries()}
           separator={hasStatus}
+          hasMessage={hasMessage}
           onDismiss={dismissMessage} key={inputGen} active={!busy && !images && !overlay && !askDelete} onSubmit={handleSubmit} onClear={() => {
             setInputGen((g) => g + 1)
             dismissMessage()

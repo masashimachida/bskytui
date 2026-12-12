@@ -27,6 +27,12 @@ describe('createTypableMap', () => {
     expect(resolved?.kind === 'post' && resolved.post.likeCount).toBe(5)
   })
 
+  it('entriesは割り当て済みのIDと対象の種類を返す', () => {
+    const map = createTypableMap()
+    const id = map.idFor({ kind: 'post', post: post('at://p/a') })
+    expect(map.entries()).toEqual([{ id, kind: 'post' }])
+  })
+
   it('IDは紛らわしい文字を除いた英小文字3文字', () => {
     const map = createTypableMap()
     expect(map.idFor({ kind: 'post', post: post('at://p/a') })).toMatch(/^[abcdefghjkmnpqrstuvwxyz]{3}$/)

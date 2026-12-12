@@ -73,6 +73,7 @@ export const HELP_LINES = [
   '  /help /logout /exit',
   '  PageUp/PageDown             過去へ / 最新へスクロール',
   '  ↑/↓                         コマンドの履歴',
+  '  Tab                         コマンド名・IDを補完(続けて押すと次の候補)',
 ]
 
 const fail = (status: string): ExecuteResult => ({ ok: false, status, effects: [] })

@@ -21,17 +21,27 @@ export function MultilineTextInput({
   onLinesChange,
   onHistoryUp,
   onHistoryDown,
+  onTab,
+  leftHint,
+  suggestion,
 }: {
   onSubmit: (text: string) => void
   // Escが押された。valueは押した時点の入力内容
   onCancel: (value: string) => void
   active: boolean
-  hint?: string
+  // 入力内容に応じて変えたいときは関数で渡す
+  hint?: string | ((value: string) => string)
   // 表示中の本文行数(1〜VISIBLE_LINES)が変わったら知らせる。呼び出し側のレイアウト計算用
   onLinesChange?: (lines: number) => void
   // カーソルが一番上/下の行で↑/↓が押されたら、履歴から入れ替える文を返す(なければundefined)
   onHistoryUp?: (current: string) => string | undefined
   onHistoryDown?: () => string | undefined
+  // Tabが押されたら、入れ替える文を返す(なければundefined)
+  onTab?: (value: string) => string | undefined
+  // ヒント行の左側に出す文(補完候補など)。出すときは右側は文字数だけにする
+  leftHint?: (value: string) => string | undefined
+  // 入力の続きとして薄く出す文(補完の続きなど)。カーソルが末尾にあるときだけ出す
+  suggestion?: (value: string) => string | undefined
 }) {
   const [state, dispatch] = useReducer(textBufferReducer, initialTextBufferState)
   const { setCursorPosition } = useCursor()
@@ -97,6 +107,11 @@ export function MultilineTextInput({
         onCancel(state.value)
         return
       }
+      if (key.tab) {
+        const next = onTab?.(state.value)
+        if (next !== undefined) dispatch({ type: 'set', value: next })
+        return
+      }
       if (key.return && key.meta) {
         dispatch({ type: 'insert', text: '\n' })
         return
@@ -143,20 +158,38 @@ export function MultilineTextInput({
     { isActive: active },
   )
 
+  const left = leftHint?.(state.value)
+  // 続きの薄い文字は、末尾まで表示していてカーソルが末尾にあるときだけ(途中に出すと打った文字とずれる)
+  const ghost =
+    state.cursor === state.value.length && viewStart + shownLines.length >= lines.length ? suggestion?.(state.value) : undefined
   return (
     <Box ref={boxRef} flexDirection="column">
       <Box>
         <Box width={PROMPT_WIDTH} flexShrink={0}>
           <Text color="cyan">{PROMPT}</Text>
         </Box>
-        <Text>{shownLines.map((line) => (line === '' ? ' ' : line)).join('\n')}</Text>
-      </Box>
-      <Text> </Text>
-      <Box justifyContent="flex-end">
-        <Text dimColor wrap="truncate-end">
-          {state.value.length}/300文字 {hint}
+        <Text>
+          {shownLines.map((line) => (line === '' && !ghost ? ' ' : line)).join('\n')}
+          {ghost ? <Text dimColor>{ghost}</Text> : null}
         </Text>
       </Box>
+      <Text> </Text>
+      {left !== undefined ? (
+        <Box justifyContent="space-between">
+          <Text color="gray" wrap="truncate-end">
+            {left}
+          </Text>
+          <Box flexShrink={0} marginLeft={1}>
+            <Text dimColor>{state.value.length}/300文字</Text>
+          </Box>
+        </Box>
+      ) : (
+        <Box justifyContent="flex-end">
+          <Text dimColor wrap="truncate-end">
+            {state.value.length}/300文字 {typeof hint === 'function' ? hint(state.value) : hint}
+          </Text>
+        </Box>
+      )}
     </Box>
   )
 }

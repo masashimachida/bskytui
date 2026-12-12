@@ -12,6 +12,8 @@ export interface TypableMap {
   idFor(target: IdTarget): string
   // 大文字小文字を区別しない
   resolve(id: string): IdTarget | undefined
+  // 割り当て済みのIDと対象の種類(入力欄での補完用)
+  entries(): { id: string; kind: IdTarget['kind'] }[]
 }
 
 // i, l, o は 1 / 0 と見間違えやすいので除く
@@ -77,6 +79,9 @@ export function createTypableMap(random: () => number = Math.random): TypableMap
     },
     resolve(id) {
       return targetById.get(id.toLowerCase())
+    },
+    entries() {
+      return [...targetById].map(([id, target]) => ({ id, kind: target.kind }))
     },
   }
 }
