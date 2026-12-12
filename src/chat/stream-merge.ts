@@ -26,13 +26,16 @@ export function prepareOlderPage(page: TimelineItem[], seenUris: Set<string>, se
 // (それより下は表示済みより古く、上のエントリの消失や件数の揺れで繰り上がってきたもの)。
 // チャットとして会話を追えるよう、スライス本体(最後のアイテム)が未出なら既出の文脈(root/parent)も
 // 剥がさずに丸ごと返し、スレッド単位の重複排除もしない。本体が既出のスライスは捨てる。
+// ただしリポストは「誰が」リポストしたかが新しい情報なので、投稿が既出でもリポスト(sliceKey)単位で判定する。
 export function prepareNewItems(page: TimelineItem[], seenUris: Set<string>, knownSliceKeys: Set<string>): TimelineItem[] {
   const boundary = page.findIndex((it) => knownSliceKeys.has(it.sliceKey))
   const candidates = boundary >= 0 ? page.slice(0, boundary) : page
   const result: TimelineItem[] = []
   for (const slice of groupSlices(candidates)) {
     const main = slice[slice.length - 1]
-    if (seenUris.has(main.post.uri)) continue
+    const seenKey = main.repostedBy ? main.sliceKey : main.post.uri
+    if (seenUris.has(seenKey)) continue
+    seenUris.add(seenKey)
     for (const it of slice) seenUris.add(it.post.uri)
     result.push(...slice)
   }

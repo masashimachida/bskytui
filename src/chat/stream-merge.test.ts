@@ -38,6 +38,26 @@ describe('prepareOlderPage', () => {
 })
 
 describe('prepareNewItems', () => {
+  const repost = (uri: string, by: string): TimelineItem => ({
+    post: post(uri),
+    repostedBy: { did: by, handle: `${by}.bsky.social` },
+    sliceKey: `${uri}#repost-${by}`,
+    rootUri: uri,
+  })
+
+  it('既出の投稿でも、誰かの新しいリポストなら出す', () => {
+    const seen = new Set(['P'])
+    const page = [repost('P', 'did:b'), item('P')]
+    const result = prepareNewItems(page, seen, new Set(['P']))
+    expect(result.map((it) => it.repostedBy?.did)).toEqual(['did:b'])
+  })
+
+  it('同じ人による同じリポストは二度出さない', () => {
+    const seen = new Set(['P'])
+    expect(prepareNewItems([repost('P', 'did:b')], seen, new Set())).toHaveLength(1)
+    expect(prepareNewItems([repost('P', 'did:b')], seen, new Set())).toHaveLength(0)
+  })
+
   it('既出スレッドへの新しい返信は、既出の文脈(root)も剥がさず丸ごと返す', () => {
     const seen = new Set(['R', 'A'])
     const page = [item('R', 'X', 'R'), item('X', 'X', 'R'), item('A')]
