@@ -16,7 +16,6 @@ import type { ParsedInput } from './parse-input.js'
 import type { TypableMap } from './typable-map.js'
 import type { ViewId } from './view.js'
 
-export const DELETE_CONFIRM_WINDOW_MS = 10000
 
 export interface ExecuteContext {
   client: AtpClient
@@ -25,9 +24,10 @@ export interface ExecuteContext {
   me: Author
   profile?: ProfileSummary
   confirmDelete: boolean
-  pendingDelete?: { id: string; at: number }
   now: () => number
   openUrl: (url: string) => Promise<void>
+  // 表示中の流れを更新する。足された新着の件数を返す(スレッド・プロフィールのように取り直す表示はundefined)
+  refresh: () => Promise<number | undefined>
 }
 
 export type ExecuteEffect =
@@ -37,9 +37,11 @@ export type ExecuteEffect =
   | { type: 'update-post'; post: PostSummary }
   | { type: 'remove-post'; uri: string }
   | { type: 'update-profile'; profile: ProfileSummary }
-  | { type: 'append-info'; lines: string[] }
+  // /help や /feed 一覧。流れには差し込まず画面に重ねて表示し、Escで閉じる
+  | { type: 'show-overlay'; title: string; lines: string[] }
   | { type: 'open-images'; images: ImageAttachment[] }
-  | { type: 'set-pending-delete'; pending?: { id: string; at: number } }
+  // 削除前の確認(y/n)を出す。yならdeleteByIdで削除する
+  | { type: 'ask-delete'; id: string }
   | { type: 'logout' }
   | { type: 'quit' }
 
@@ -51,18 +53,25 @@ export interface ExecuteResult {
 }
 
 export const HELP_LINES = [
-  'コマンド一覧 (ID は名前の横の英字)',
-  '  文字列            新規投稿 (/ で始まる文を投稿するときは // で始める)',
-  '  /reply ID 本文    返信            /quote ID 本文   引用',
-  '  /like ID          いいね(切替)    /rp ID           リポスト(切替)',
-  '  /delete ID        自分の投稿を削除',
-  '  /thread ID        スレッド表示    /profile [ID|ハンドル]  プロフィール表示',
-  '  /follow /mute /block   表示中プロフィールのユーザーに対して切替',
-  '  /open ID          リンクを開く    /web ID          投稿をブラウザで開く',
-  '  /img ID           画像を表示',
-  '  /tl /notif        タイムライン/通知  /feed [名前|ID]  フィード一覧/表示',
-  '  /back             前の表示へ      /help /logout /quit',
-  '  PageUp/PageDown   過去へ/最新へスクロール',
+  'ID は名前の横の英字。( ) 内は短縮形',
+  '',
+  '  文字列                      新規投稿 (/ で始まる文を投稿するときは // で始める)',
+  '  /reply (/r) ID 本文         返信',
+  '  /quote (/q) ID 本文         引用',
+  '  /like (/l) ID               いいね(切替)',
+  '  /rp ID                      リポスト(切替)',
+  '  /delete ID                  自分の投稿を削除',
+  '  /thread (/t) ID             スレッド表示',
+  '  /profile (/p) [ID|ハンドル] プロフィール表示',
+  '  /follow /mute /block        表示中プロフィールのユーザーに対して切替',
+  '  /open ID    /web ID         リンクを開く / 投稿をブラウザで開く',
+  '  /img ID                     画像を表示',
+  '  /tl /notif                  タイムライン / 通知',
+  '  /feed [名前|ID]             フィード一覧 / 表示',
+  '  /back                       前の表示へ (入力欄もメッセージも空のときの Esc でも戻る)',
+  '  /refresh                    表示中の流れを更新(新着をすぐ取得、スレッド・プロフィールは取り直す)',
+  '  /help /logout /exit',
+  '  PageUp/PageDown             過去へ / 最新へスクロール',
 ]
 
 const fail = (status: string): ExecuteResult => ({ ok: false, status, effects: [] })
@@ -107,6 +116,25 @@ async function findFeed(ctx: ExecuteContext, arg: string): Promise<FeedInfo | Ex
   const found =
     feeds.find((f) => f.displayName.toLowerCase() === lower) ?? feeds.find((f) => f.displayName.toLowerCase().startsWith(lower))
   return found ?? fail(`フィードが見つかりません: ${arg} — /feed で一覧`)
+}
+
+function resolveOwnPost(ctx: ExecuteContext, id: string): PostSummary | ExecuteResult {
+  const target = resolvePost(ctx, id)
+  if (isResult(target)) return target
+  if (target.author.did !== ctx.me.did) return fail('自分の投稿のみ削除できます')
+  return target
+}
+
+// 削除の確認でyが押されたとき(confirmDelete:falseなら/delete直後)に呼ぶ
+export async function deleteById(id: string, ctx: ExecuteContext): Promise<ExecuteResult> {
+  const target = resolveOwnPost(ctx, id)
+  if (isResult(target)) return target
+  try {
+    await deletePost(ctx.client, target)
+    return { ok: true, status: '削除しました', effects: [{ type: 'remove-post', uri: target.uri }] }
+  } catch {
+    return fail('削除に失敗しました')
+  }
 }
 
 export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise<ExecuteResult> {
@@ -170,22 +198,10 @@ export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise
       }
     }
     case 'delete': {
-      const target = resolvePost(ctx, id)
+      const target = resolveOwnPost(ctx, id)
       if (isResult(target)) return target
-      if (target.author.did !== ctx.me.did) return fail('自分の投稿のみ削除できます')
-      const now = ctx.now()
-      const confirmed =
-        !ctx.confirmDelete ||
-        (ctx.pendingDelete?.id.toLowerCase() === id.toLowerCase() && now - ctx.pendingDelete.at <= DELETE_CONFIRM_WINDOW_MS)
-      if (!confirmed) {
-        return { ok: true, status: `もう一度 /delete ${id} で削除`, effects: [{ type: 'set-pending-delete', pending: { id, at: now } }] }
-      }
-      try {
-        await deletePost(ctx.client, target)
-        return { ok: true, status: '削除しました', effects: [{ type: 'remove-post', uri: target.uri }, { type: 'set-pending-delete', pending: undefined }] }
-      } catch {
-        return fail('削除に失敗しました')
-      }
+      if (ctx.confirmDelete) return { ok: true, effects: [{ type: 'ask-delete', id }] }
+      return deleteById(id, ctx)
     }
     case 'thread': {
       const target = resolvePost(ctx, id)
@@ -258,6 +274,7 @@ export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise
     case 'tl':
       return { ok: true, effects: [{ type: 'navigate', mode: 'reset', view: { name: 'timeline' } }] }
     case 'notif':
+      await ctx.client.updateSeenNotifications().catch(() => {})
       return { ok: true, effects: [{ type: 'navigate', mode: 'reset', view: { name: 'notifications' } }] }
     case 'feed': {
       if (!arg) {
@@ -267,12 +284,14 @@ export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise
         } catch {
           return fail('フィード一覧を取得できませんでした')
         }
-        if (feeds.length === 0) return { ok: true, effects: [{ type: 'append-info', lines: ['保存済みのフィードはありません'] }] }
+        const title = '保存済みフィード'
+        if (feeds.length === 0) return { ok: true, effects: [{ type: 'show-overlay', title, lines: ['保存済みのフィードはありません'] }] }
         const lines = [
-          '保存済みフィード (/feed 名前 または /feed ID で表示)',
-          ...feeds.map((feed) => `  ${ctx.typableMap.idFor({ kind: 'feed', feed })}  ${feed.displayName}  — @${feed.creatorHandle}`),
+          ...feeds.map((feed) => `${ctx.typableMap.idFor({ kind: 'feed', feed })}  ${feed.displayName}  — @${feed.creatorHandle}`),
+          '',
+          '/feed 名前 または /feed ID で表示',
         ]
-        return { ok: true, effects: [{ type: 'append-info', lines }] }
+        return { ok: true, effects: [{ type: 'show-overlay', title, lines }] }
       }
       const feed = await findFeed(ctx, arg)
       if (isResult(feed)) return feed
@@ -281,10 +300,19 @@ export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise
     case 'back':
       return { ok: true, effects: [{ type: 'back' }] }
     case 'help':
-      return { ok: true, effects: [{ type: 'append-info', lines: HELP_LINES }] }
+      return { ok: true, effects: [{ type: 'show-overlay', title: 'ヘルプ', lines: HELP_LINES }] }
     case 'logout':
       return { ok: true, effects: [{ type: 'logout' }] }
     case 'quit':
+    case 'exit':
       return { ok: true, effects: [{ type: 'quit' }] }
+    case 'refresh':
+      try {
+        const n = await ctx.refresh()
+        const status = n === undefined ? '更新しました' : n > 0 ? `新着${n}件` : '新着はありません'
+        return { ok: true, status, effects: [] }
+      } catch {
+        return fail('更新に失敗しました')
+      }
   }
 }

@@ -1,14 +1,15 @@
-import React, { useLayoutEffect, useReducer, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { Box, Text, measureElement, useCursor, useInput } from 'ink'
 import type { DOMElement } from 'ink'
 import { cursorOffset } from './cursor-offset.js'
 import { cursorRowCol, wrapToLines } from './text-lines.js'
 import { textBufferReducer, initialTextBufferState } from './text-buffer.js'
+import { extractWheelEvents } from '../chat/mouse.js'
 
-const BORDER_ROWS = 1 // paddingXは横方向のみなので、上枠1行分だけ考慮すればよい
-const BORDER_LEFT = 1 // 左枠線(│)の1列分
-const BORDER_RIGHT = 1 // 右枠線(│)の1列分
-const PADDING_X = 1
+// 枠線なし(チャット画面の最下部に置き、発言との区切りは呼び出し側の線で示す)。
+// 本文の左にプロンプト「> 」を置き、2行目以降もその幅だけ空けて本文の頭を揃える。
+const PROMPT = '> '
+const PROMPT_WIDTH = PROMPT.length
 const VISIBLE_LINES = 3
 const SCROLLOFF = 1
 
@@ -16,10 +17,16 @@ export function MultilineTextInput({
   onSubmit,
   onCancel,
   active,
+  hint = 'Enter:投稿 Alt+Enter:改行 Esc:キャンセル',
+  onLinesChange,
 }: {
   onSubmit: (text: string) => void
-  onCancel: () => void
+  // Escが押された。valueは押した時点の入力内容
+  onCancel: (value: string) => void
   active: boolean
+  hint?: string
+  // 表示中の本文行数(1〜VISIBLE_LINES)が変わったら知らせる。呼び出し側のレイアウト計算用
+  onLinesChange?: (lines: number) => void
 }) {
   const [state, dispatch] = useReducer(textBufferReducer, initialTextBufferState)
   const { setCursorPosition } = useCursor()
@@ -37,7 +44,7 @@ export function MultilineTextInput({
   })
 
   // <Text>はBox幅を超えると自動折返しされるため、テキスト折返し計算にも同じ利用可能幅を渡す
-  const availableWidth = box ? Math.max(1, box.width - BORDER_LEFT - BORDER_RIGHT - PADDING_X * 2) : 1
+  const availableWidth = box ? Math.max(1, box.width - PROMPT_WIDTH) : 1
   const lines = wrapToLines(state.value, availableWidth)
   const { row: cursorRow } = cursorRowCol(state.value, state.cursor, availableWidth)
 
@@ -54,33 +61,35 @@ export function MultilineTextInput({
     setViewStart(nextViewStart)
   }
 
-  const hasHiddenAbove = nextViewStart > 0
-  const hasHiddenBelow = nextViewStart + VISIBLE_LINES < lines.length
+  // 本文は入力に合わせて1〜VISIBLE_LINES行で伸び縮みさせ、上下に空行を作らない。
+  // 空行は空文字列だと高さが潰れるInkの罠があるため半角スペースにする。
   const visibleLines = lines.slice(nextViewStart, nextViewStart + VISIBLE_LINES)
-  // テキストが少ない時もBoxの高さが変わらないよう、常にVISIBLE_LINES行になるまで
-  // 空行で埋める。上下のインジケーター行も条件付きレンダーではなく常に1行確保し、
-  // 表示しない時は半角スペース1文字にする(空文字列だと高さが潰れるInkの罠を回避)。
-  const paddedLines = [...visibleLines]
-  while (paddedLines.length < VISIBLE_LINES) paddedLines.push('')
+  const shownLines = visibleLines.length > 0 ? visibleLines : ['']
+  const shownCount = shownLines.length
+  useEffect(() => {
+    onLinesChange?.(shownCount)
+  }, [shownCount, onLinesChange])
 
   // setCursorPositionはレンダー中に呼ぶ設計(内部でuseInsertionEffectに反映
   // タイミングを委ねている)のため、post-renderのuseLayoutEffect内では呼ばない。
   // boxが確定していれば、その場でカーソルの絶対位置を計算できる。
   if (active && box) {
     const offset = cursorOffset(state.value, state.cursor, availableWidth)
-    // 上インジケーター行は常に1行確保されているので、オフセットは常に+1固定
     setCursorPosition({
-      x: box.x + offset.x + BORDER_LEFT + PADDING_X,
-      y: box.y + (offset.y - nextViewStart) + 1 + BORDER_ROWS,
+      x: box.x + offset.x + PROMPT_WIDTH,
+      y: box.y + (offset.y - nextViewStart),
     })
   } else {
     setCursorPosition(undefined)
   }
 
   useInput(
-    (input, key) => {
+    (rawInput, key) => {
+      // PageUp/PageDownとマウスホイールは流れのスクロール用(ChatApp側で処理)なので入力欄には入れない
+      if (key.pageUp || key.pageDown) return
+      const input = extractWheelEvents(rawInput).rest
       if (key.escape) {
-        onCancel()
+        onCancel(state.value)
         return
       }
       if (key.return && key.meta) {
@@ -119,11 +128,19 @@ export function MultilineTextInput({
   )
 
   return (
-    <Box ref={boxRef} borderStyle="round" paddingX={1} flexDirection="column">
-      <Text dimColor>{hasHiddenAbove ? '▲' : ' '}</Text>
-      <Text>{paddedLines.join('\n')}</Text>
-      <Text dimColor>{hasHiddenBelow ? '▼' : ' '}</Text>
-      <Text dimColor>{state.value.length}/300文字 Enter:投稿 Alt+Enter:改行 Esc:キャンセル</Text>
+    <Box ref={boxRef} flexDirection="column">
+      <Box>
+        <Box width={PROMPT_WIDTH} flexShrink={0}>
+          <Text color="cyan">{PROMPT}</Text>
+        </Box>
+        <Text>{shownLines.map((line) => (line === '' ? ' ' : line)).join('\n')}</Text>
+      </Box>
+      <Text> </Text>
+      <Box justifyContent="flex-end">
+        <Text dimColor wrap="truncate-end">
+          {state.value.length}/300文字 {hint}
+        </Text>
+      </Box>
     </Box>
   )
 }

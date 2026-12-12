@@ -22,6 +22,19 @@ describe('parseInput', () => {
     expect(parseInput('/quote kna いいね')).toEqual({ type: 'command', name: 'quote', id: 'kna', text: 'いいね' })
   })
 
+  it('短縮形 /r /q /l /t /p は正式名のコマンドとして解釈する', () => {
+    expect(parseInput('/r abc 了解')).toEqual({ type: 'command', name: 'reply', id: 'abc', text: '了解' })
+    expect(parseInput('/q abc これ')).toEqual({ type: 'command', name: 'quote', id: 'abc', text: 'これ' })
+    expect(parseInput('/l abc')).toEqual({ type: 'command', name: 'like', id: 'abc' })
+    expect(parseInput('/t abc')).toEqual({ type: 'command', name: 'thread', id: 'abc' })
+    expect(parseInput('/p alice.bsky.social')).toEqual({ type: 'command', name: 'profile', arg: 'alice.bsky.social' })
+  })
+
+  it('短縮形のエラーは正式名で案内する', () => {
+    expect(parseInput('/r abc')).toEqual({ type: 'error', message: '本文がありません: /reply ID 本文' })
+    expect(parseInput('/l')).toEqual({ type: 'error', message: 'IDを指定してください: /like ID' })
+  })
+
   it('/replyに本文がなければエラー', () => {
     expect(parseInput('/reply kna')).toEqual({ type: 'error', message: '本文がありません: /reply ID 本文' })
   })

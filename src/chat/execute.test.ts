@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { execute } from './execute.js'
+import { deleteById, execute } from './execute.js'
 import { createTypableMap } from './typable-map.js'
 import { parseInput } from './parse-input.js'
 import type { ExecuteContext } from './execute.js'
@@ -36,6 +36,7 @@ function fakeClient(overrides: Partial<AtpClient> = {}): AtpClient {
     follow: vi.fn(async () => ({ uri: 'at://follow/1', cid: 'c' })),
     deleteFollow: vi.fn(async () => undefined),
     getPreferences: vi.fn(async () => ({ savedFeeds: [] })),
+    updateSeenNotifications: vi.fn(async () => undefined),
     ...overrides,
   } as unknown as AtpClient
 }
@@ -49,6 +50,7 @@ function ctx(overrides: Partial<ExecuteContext> = {}): ExecuteContext {
     confirmDelete: true,
     now: () => 1_000_000,
     openUrl: vi.fn(async () => {}),
+    refresh: vi.fn(async () => 0),
     ...overrides,
   }
 }
@@ -130,31 +132,20 @@ describe('execute', () => {
   })
 
   describe('/delete', () => {
-    it('confirmDeleteなら1回目は確認だけ、10秒以内の2回目で削除', async () => {
+    it('confirmDeleteなら、y/nの確認を求めるだけで削除しない', async () => {
       const c = ctx()
       const id = c.typableMap.idFor({ kind: 'post', post: post('at://p/mine', { author: me }) })
-      const r1 = await run(`/delete ${id}`, c)
-      expect(r1).toEqual({
-        ok: true,
-        status: `もう一度 /delete ${id} で削除`,
-        effects: [{ type: 'set-pending-delete', pending: { id, at: 1_000_000 } }],
-      })
+      const r = await run(`/delete ${id}`, c)
+      expect(r).toEqual({ ok: true, effects: [{ type: 'ask-delete', id }] })
       expect(c.client.deletePost).not.toHaveBeenCalled()
-      const r2 = await run(`/delete ${id}`, { ...c, pendingDelete: { id, at: 1_000_000 }, now: () => 1_005_000 })
-      expect(c.client.deletePost).toHaveBeenCalledWith('at://p/mine')
-      expect(r2).toEqual({
-        ok: true,
-        status: '削除しました',
-        effects: [{ type: 'remove-post', uri: 'at://p/mine' }, { type: 'set-pending-delete', pending: undefined }],
-      })
     })
 
-    it('10秒を過ぎた2回目は再び確認扱い', async () => {
-      const c = ctx({ now: () => 1_011_000 })
+    it('確認でyを押したら(deleteById)削除する', async () => {
+      const c = ctx()
       const id = c.typableMap.idFor({ kind: 'post', post: post('at://p/mine', { author: me }) })
-      const r = await run(`/delete ${id}`, { ...c, pendingDelete: { id, at: 1_000_000 } })
-      expect(c.client.deletePost).not.toHaveBeenCalled()
-      expect(r.status).toBe(`もう一度 /delete ${id} で削除`)
+      const r = await deleteById(id, c)
+      expect(c.client.deletePost).toHaveBeenCalledWith('at://p/mine')
+      expect(r).toEqual({ ok: true, status: '削除しました', effects: [{ type: 'remove-post', uri: 'at://p/mine' }] })
     })
 
     it('confirmDelete:falseなら1回目で削除', async () => {
@@ -230,6 +221,59 @@ describe('execute', () => {
     })
     const r = await run('/feed disc', ctx({ client }))
     expect(r.effects).toEqual([{ type: 'navigate', mode: 'push', view: { name: 'feed', uri: 'at://f/1', displayName: 'Discover' } }])
+  })
+
+  it('/notifは通知を既読にする(I1)', async () => {
+    const c = ctx()
+    await run('/notif', c)
+    expect(c.client.updateSeenNotifications).toHaveBeenCalled()
+  })
+
+  it('/notifは既読化に失敗しても表示は切り替える', async () => {
+    const c = ctx({ client: fakeClient({ updateSeenNotifications: vi.fn(async () => Promise.reject(new Error('x'))) }) })
+    expect((await run('/notif', c)).effects).toEqual([{ type: 'navigate', mode: 'reset', view: { name: 'notifications' } }])
+  })
+
+  it('/helpはコマンド一覧を重ねて表示する', async () => {
+    const r = await run('/help', ctx())
+    expect(r.ok).toBe(true)
+    expect(r.effects).toEqual([{ type: 'show-overlay', title: 'ヘルプ', lines: expect.arrayContaining([expect.stringContaining('/reply (/r) ID 本文')]) }])
+  })
+
+  it('/feed(引数なし)は保存済みフィード一覧を重ねて表示する', async () => {
+    const client = fakeClient({
+      getPreferences: vi.fn(async () => ({ savedFeeds: [{ type: 'feed', value: 'at://f/1', pinned: true }] })) as never,
+      app: { bsky: { feed: { getFeedGenerators: vi.fn(async () => ({ data: { feeds: [{ uri: 'at://f/1', displayName: 'Discover', creator: { handle: 'bsky.app' } }] } })) } } } as never,
+    })
+    const r = await run('/feed', ctx({ client }))
+    expect(r.effects).toEqual([{ type: 'show-overlay', title: '保存済みフィード', lines: [expect.stringMatching(/^[a-z]{3,4}  Discover  — @bsky\.app$/), '', '/feed 名前 または /feed ID で表示'] }])
+  })
+
+  describe('/refresh', () => {
+    it('新着が足されたら件数を出す', async () => {
+      const refresh = vi.fn(async () => 3)
+      expect(await run('/refresh', ctx({ refresh }))).toEqual({ ok: true, status: '新着3件', effects: [] })
+      expect(refresh).toHaveBeenCalled()
+    })
+
+    it('新着がなければそう出す', async () => {
+      expect((await run('/refresh', ctx({ refresh: vi.fn(async () => 0) }))).status).toBe('新着はありません')
+    })
+
+    it('取り直す表示(スレッド・プロフィール)では更新しましたと出す', async () => {
+      expect((await run('/refresh', ctx({ refresh: vi.fn(async () => undefined) }))).status).toBe('更新しました')
+    })
+
+    it('失敗したらエラー', async () => {
+      const refresh = vi.fn(async () => {
+        throw new Error('x')
+      })
+      expect(await run('/refresh', ctx({ refresh }))).toEqual({ ok: false, status: '更新に失敗しました', effects: [] })
+    })
+  })
+
+  it('/exitで終了する', async () => {
+    expect(await run('/exit', ctx())).toEqual({ ok: true, effects: [{ type: 'quit' }] })
   })
 
   it('パースエラーはそのままステータスに出す', async () => {

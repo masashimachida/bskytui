@@ -9,44 +9,66 @@ $ npm run build
 $ npm start
 ```
 
+## 使い方
+
+チャットのように、上が古く下が新しい順で投稿が流れる。画面の一番下に入力欄が常駐している。
+
+- 文字を打って Enter で新規投稿。`/` で始まる入力はコマンドになる(`/` で始まる文を投稿したいときは `//` で始める)。
+- 各投稿の名前の横に出る3〜4文字の英字がID(TypableMap)。コマンドではこのIDで対象を指定する。
+- 新着は60秒ごとに自動で下に追加される。過去を読んでいる間に届いた新着は「↓ 新着N件」と表示される。
+- 自動で足された新着の手前には「── ここから新着 ──」の線が引かれる。その表示で何か送信すると消える(`/refresh` では消えない)。
+- 画像は流れの中には描画せず `[画像N枚]` と表示する。`/img ID` で画像表示画面を開く(←/→で切替、Esc/qで戻る)。
+
+### コマンド
+
+( ) 内は短縮形です。
+
+| コマンド | 動作 |
+|---|---|
+| (文字列) | 新規投稿 |
+| `/reply ID 本文` (`/r`) | 返信 |
+| `/quote ID 本文` (`/q`) | 引用リポスト |
+| `/like ID` (`/l`) | いいね(もう一度で取り消し) |
+| `/rp ID` | リポスト(もう一度で取り消し) |
+| `/delete ID` | 自分の投稿を削除(既定では y/n で確認) |
+| `/thread ID` (`/t`) | スレッドを表示 |
+| `/profile [ID or ハンドル]` (`/p`) | プロフィールを表示(引数なしで自分) |
+| `/follow` `/mute` `/block` | 表示中のプロフィールのユーザーに対して切り替え |
+| `/open ID` | 投稿内のリンクをブラウザで開く |
+| `/web ID` | 投稿をbsky.appで開く |
+| `/img ID` | 画像を表示 |
+| `/tl` `/notif` | タイムライン / 通知に切り替え |
+| `/feed` | 保存済みフィードの一覧 |
+| `/feed 名前 or ID` | フィードを表示(名前は前方一致) |
+| `/back` | 前の表示に戻る(入力欄もメッセージも空のときのEscでも戻る) |
+| `/refresh` | 表示中の流れを更新(新着をすぐ取得。スレッド・プロフィールは取り直す) |
+| `/help` | コマンド一覧 |
+| `/logout` | ログアウト |
+| `/exit` | 終了(`/quit`、Ctrl+Cでも終了) |
+
+### キー
+
+| キー | 動作 |
+|---|---|
+| Enter | 送信 |
+| Alt+Enter | 改行 |
+| Esc | 入力欄をクリア → 空欄ならメッセージを消す → それもなければ前の表示に戻る |
+| PageUp / PageDown | 過去へ / 最新へスクロール(最上部で自動的に過去を読み込む) |
+
 ## 設定ファイル
 
-`~/.config/bskytui/config.yaml`(`$XDG_CONFIG_HOME`が設定されていればそちらを優先)に置くと、キーバインド・表示・動作をカスタマイズできる。ファイルが存在しない場合は全項目デフォルト値で動作する。
+`~/.config/bskytui/config.yaml`(`$XDG_CONFIG_HOME`が設定されていればそちらを優先)に置くと、表示・動作をカスタマイズできる。ファイルが存在しない場合は全項目デフォルト値で動作する。
 
 ```yaml
-keymap:
-  like: f
-  repost: R
-  reply: r
-  compose: n
-  quote: q
-  help: "?"
-  switchTimeline: "1"
-  switchNotifications: "2"
-  switchFeeds: "3"
-  switchProfile: "4"
-  openLink: o
-  openPost: O
-  viewImage: i
-  viewAuthor: u
-  delete: d
-  back: h
-  listUp: k
-  listDown: j
-  listTop: g
-  listBottom: G
-
 display:
-  showImages: true
   dateFormat: relative   # relative(相対時刻) | absolute(絶対時刻)
-  imageMaxWidth: 30       # サムネイル画像の最大幅(列数)
-  imageExpand: selected   # never(常に非展開) | selected(選択中の投稿のみ自動展開) | always(常時展開)
 
 behavior:
-  confirmDelete: true
+  confirmDelete: true    # /deleteの前に y/n で確認するか
+  mouseScroll: false     # マウスホイールでスクロールするか
 ```
 
-- `keymap`は1文字キーの再割当てのみ対応。矢印キー・Enter・Escapeは固定。
 - 未記載の項目はデフォルト値を使用する。
-- 型が不正な値・キーの重複割り当てがある場合、該当項目のみデフォルト値にフォールバックし、標準エラー出力に警告を表示する。
-- `imageExpand: always`はターミナル(特にWezTerm)によっては再描画時に画像消失・文字欠損が起きることがある。スクロール直後に一時的に画像を隠す対策で大幅に軽減しているが、低頻度(使っているとたまに見る程度)で残る既知の制約。根本原因はink-picture(依存ライブラリ)の直接描画方式とInkの描画パイプラインの構造的な不整合にあり、bskytui側では完全に解消できない。
+- 型が不正な値がある場合、該当項目のみデフォルト値にフォールバックし、標準エラー出力に警告を表示する。
+- `mouseScroll: true` にすると端末のマウス報告を有効にするため、多くの端末で通常のドラッグによる文字選択ができなくなる(Shift/Option を押しながらのドラッグが必要)。
+- 以前のバージョンの `keymap` や画像表示の設定(`showImages` `imageMaxWidth` `imageExpand`)は廃止した。設定ファイルに残っていても無視される。

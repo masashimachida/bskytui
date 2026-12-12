@@ -4,10 +4,19 @@ import { render } from 'ink'
 import { App } from './App.js'
 import { loadConfig } from './config/load-config.js'
 import { resolveConfigPath } from './config/config-path.js'
+import { DISABLE_MOUSE, ENABLE_MOUSE } from './chat/mouse.js'
 
 const { config, warnings } = loadConfig(resolveConfigPath(process.env))
 for (const warning of warnings) {
   console.error(`[bskytui] ${warning}`)
 }
 
-render(<App config={config} />, { kittyKeyboard: { mode: 'auto' } })
+// マウスレポーティングは端末の通常のドラッグ選択を妨げるため、設定でオンにしたときだけ有効にする
+if (config.behavior.mouseScroll) {
+  process.stdout.write(ENABLE_MOUSE)
+  process.on('exit', () => process.stdout.write(DISABLE_MOUSE))
+}
+
+// Inkの既定のCtrl+C終了は生の\x03しか見ないため、kittyキーボード形式で届くCtrl+Cでは終了しない。
+// 既定の処理は切り、App側でCtrl+C(どちらの形式でもkey.ctrl && 'c'になる)を受けて終了する。
+render(<App config={config} />, { kittyKeyboard: { mode: 'auto' }, exitOnCtrlC: false })

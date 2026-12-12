@@ -1,12 +1,9 @@
 import React, { useState } from 'react'
 import { Box, Text, useInput, useStdout } from 'ink'
 import Image from 'ink-picture'
-import { StatusBar } from '../components/StatusBar.js'
-import { resolveGlobalAction } from '../keymap/global-keymap.js'
-import { useConfig } from '../config/ConfigContext.js'
 import type { ImageAttachment } from '../api/types.js'
 
-const STATUS_BAR_ROWS = 3 // top border + content + bottom border
+const HINT_ROWS = 1
 const ALT_TEXT_ROWS = 1
 const SAFETY_MARGIN_ROWS = 1
 
@@ -19,13 +16,11 @@ export function ImageViewScreen({
   initialIndex: number
   onBack: () => void
 }) {
-  const config = useConfig()
   const [index, setIndex] = useState(initialIndex)
   const { stdout } = useStdout()
 
   useInput((input, key) => {
-    const action = resolveGlobalAction(input, key, config.keymap)
-    if (action === 'back') {
+    if (key.escape || input === 'q') {
       onBack()
       return
     }
@@ -46,7 +41,7 @@ export function ImageViewScreen({
   const rows = stdout.rows || 24
   const imageWidth = Math.max(10, columns - 4)
   const pageCounterRows = images.length > 1 ? 1 : 0
-  const reservedRows = ALT_TEXT_ROWS + pageCounterRows + STATUS_BAR_ROWS + SAFETY_MARGIN_ROWS
+  const reservedRows = ALT_TEXT_ROWS + pageCounterRows + HINT_ROWS + SAFETY_MARGIN_ROWS
   const imageHeight = Math.max(5, rows - reservedRows)
   // altテキストに改行が含まれる投稿がある(Blueskyのalt入力は複数行を許容)。
   // wrap="truncate"は横方向の切り詰めのみで改行自体は潰さないため、
@@ -72,7 +67,7 @@ export function ImageViewScreen({
           {index + 1}/{images.length}
         </Text>
       )}
-      <StatusBar hint={`←/→:画像切替 Esc/${config.keymap.back}:戻る`} />
+      <Text dimColor>←/→:画像切替 Esc/q:戻る</Text>
     </Box>
   )
 }

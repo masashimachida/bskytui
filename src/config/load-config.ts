@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import YAML from 'yaml'
 import type { Config } from './types.js'
-import { DEFAULT_BEHAVIOR, DEFAULT_CONFIG, DEFAULT_DISPLAY, DEFAULT_KEYMAP } from './defaults.js'
+import { DEFAULT_BEHAVIOR, DEFAULT_CONFIG, DEFAULT_DISPLAY } from './defaults.js'
 
 export interface ParseConfigResult {
   config: Config
@@ -16,35 +16,11 @@ function parseDisplay(raw: unknown, warnings: string[]): Config['display'] {
   const result = { ...DEFAULT_DISPLAY }
   if (!isPlainObject(raw)) return result
 
-  if (raw.showImages !== undefined) {
-    if (typeof raw.showImages === 'boolean') {
-      result.showImages = raw.showImages
-    } else {
-      warnings.push('display.showImages: true/falseではないため既定値を使用します')
-    }
-  }
-
   if (raw.dateFormat !== undefined) {
     if (raw.dateFormat === 'relative' || raw.dateFormat === 'absolute') {
       result.dateFormat = raw.dateFormat
     } else {
       warnings.push('display.dateFormat: relativeまたはabsoluteではないため既定値を使用します')
-    }
-  }
-
-  if (raw.imageMaxWidth !== undefined) {
-    if (typeof raw.imageMaxWidth === 'number' && raw.imageMaxWidth > 0) {
-      result.imageMaxWidth = raw.imageMaxWidth
-    } else {
-      warnings.push('display.imageMaxWidth: 正の数値ではないため既定値を使用します')
-    }
-  }
-
-  if (raw.imageExpand !== undefined) {
-    if (raw.imageExpand === 'never' || raw.imageExpand === 'selected' || raw.imageExpand === 'always') {
-      result.imageExpand = raw.imageExpand
-    } else {
-      warnings.push('display.imageExpand: never/selected/alwaysのいずれでもないため既定値を使用します')
     }
   }
 
@@ -92,7 +68,6 @@ export function parseConfig(yamlText: string): ParseConfigResult {
 
   const warnings: string[] = []
   const config: Config = {
-    keymap: DEFAULT_KEYMAP,
     display: parseDisplay(parsed.display, warnings),
     behavior: parseBehavior(parsed.behavior, warnings),
   }

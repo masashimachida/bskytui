@@ -1,7 +1,7 @@
 export type CommandName =
   | 'reply' | 'quote' | 'like' | 'rp' | 'delete' | 'thread' | 'profile'
   | 'follow' | 'mute' | 'block' | 'open' | 'web' | 'img'
-  | 'tl' | 'notif' | 'feed' | 'back' | 'help' | 'logout' | 'quit'
+  | 'tl' | 'notif' | 'feed' | 'back' | 'help' | 'logout' | 'quit' | 'exit' | 'refresh'
 
 export type ParsedInput =
   | { type: 'empty' }
@@ -12,7 +12,10 @@ export type ParsedInput =
 const ID_WITH_TEXT: CommandName[] = ['reply', 'quote']
 const ID_ONLY: CommandName[] = ['like', 'rp', 'delete', 'thread', 'open', 'web', 'img']
 const OPTIONAL_ARG: CommandName[] = ['profile', 'feed']
-const NO_ARG: CommandName[] = ['tl', 'notif', 'back', 'help', 'logout', 'quit', 'follow', 'mute', 'block']
+// よく使うコマンドの短縮形
+const ALIASES: Record<string, CommandName> = { r: 'reply', q: 'quote', l: 'like', t: 'thread', p: 'profile' }
+
+const NO_ARG: CommandName[] = ['tl', 'notif', 'back', 'help', 'logout', 'quit', 'exit', 'refresh', 'follow', 'mute', 'block']
 
 export function parseInput(raw: string): ParsedInput {
   const trimmed = raw.trim()
@@ -22,7 +25,8 @@ export function parseInput(raw: string): ParsedInput {
 
   const match = /^\/(\S+)\s*([\s\S]*)$/.exec(trimmed)!
   const typedName = match[1]
-  const name = typedName.toLowerCase() as CommandName
+  const lowered = typedName.toLowerCase()
+  const name = (ALIASES[lowered] ?? lowered) as CommandName
   const rest = match[2].trim()
 
   if (ID_WITH_TEXT.includes(name)) {

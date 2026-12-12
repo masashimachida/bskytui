@@ -8,10 +8,13 @@ type Field = (typeof FIELDS)[number]
 
 export function LoginScreen({
   onSubmit,
+  onCancel,
   error,
   submitting,
 }: {
   onSubmit: (identifier: string, password: string, serviceUrl: string) => void
+  // Escでログインをやめてアプリを閉じる
+  onCancel: () => void
   error?: string
   submitting: boolean
 }) {
@@ -22,6 +25,10 @@ export function LoginScreen({
 
   useInput(
     (_input, key) => {
+      if (key.escape) {
+        onCancel()
+        return
+      }
       if (key.tab || key.downArrow || key.upArrow) {
         setField((f) => FIELDS[(FIELDS.indexOf(f) + 1) % FIELDS.length])
       }
@@ -59,7 +66,7 @@ export function LoginScreen({
       </Box>
       {submitting && <Text dimColor>ログイン中...</Text>}
       {error && <Text color="red">{error}</Text>}
-      <Text dimColor>Tab/矢印で入力欄切替、Enterで次へ・送信</Text>
+      <Text dimColor>Tab/矢印で入力欄切替、Enterで次へ・送信、Esc/Ctrl+Cで終了</Text>
     </Box>
   )
 }
