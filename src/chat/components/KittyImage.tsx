@@ -39,7 +39,7 @@ export function preloadKittyImage(url: string, write: (s: string) => void): Prom
 }
 
 // Inkの描画ツリー上での位置(0始まりの行・列)と、アプリ全体の高さ
-function layoutPosition(node: DOMElement): { row: number; col: number; appHeight: number } {
+export function layoutPosition(node: DOMElement): { row: number; col: number; appHeight: number } {
   let row = 0
   let col = 0
   let appHeight = 0

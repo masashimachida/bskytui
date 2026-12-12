@@ -2,19 +2,33 @@ import React, { useEffect, useState } from 'react'
 import { Box, Text, useInput, useStdout } from 'ink'
 import Image, { useTerminalInfo } from 'ink-picture'
 import type { ImageAttachment } from '../api/types.js'
-import { prefersKitty } from '../chat/kitty.js'
+import { imageBackend } from '../chat/iterm2.js'
+import type { ImageBackend } from '../chat/iterm2.js'
 import { thumbLayout } from '../chat/thumb-size.js'
 import { KittyImage, preloadKittyImage } from '../chat/components/KittyImage.js'
+import { ITerm2Image, loadITerm2Image } from '../chat/components/ITerm2Image.js'
 
-// kitty対応端末では自前で描く。ink-pictureは元画像を画面いっぱいのピクセル数へJavaScriptで
-// 作り直してから送るため数秒かかる。ここでは送り済みのサムネイルをすぐ大きく出し、
+// kitty・iTerm2方式の端末では自前で描く。ink-pictureは元画像を画面いっぱいのピクセル数へJavaScriptで
+// 作り直してから送るため数秒かかる。ここでは取得済みのサムネイルをすぐ大きく出し、
 // 元の大きさの画像が届いたら差し替える(拡大縮小は端末側がする)
-function KittyViewImage({ image, cols, rows }: { image: ImageAttachment; cols: number; rows: number }) {
+function ViewImage({
+  image,
+  cols,
+  rows,
+  backend,
+}: {
+  image: ImageAttachment
+  cols: number
+  rows: number
+  backend: Exclude<ImageBackend, 'fallback'>
+}) {
   const { stdout } = useStdout()
   const [fullReady, setFullReady] = useState(false)
   useEffect(() => {
     let cancelled = false
-    preloadKittyImage(image.fullsizeUrl, (s) => stdout.write(s))
+    const preload =
+      backend === 'kitty' ? preloadKittyImage(image.fullsizeUrl, (s) => stdout.write(s)) : loadITerm2Image(image.fullsizeUrl)
+    preload
       .then(() => {
         if (!cancelled) setFullReady(true)
       })
@@ -22,8 +36,13 @@ function KittyViewImage({ image, cols, rows }: { image: ImageAttachment; cols: n
     return () => {
       cancelled = true
     }
-  }, [image.fullsizeUrl, stdout])
-  return <KittyImage url={fullReady ? image.fullsizeUrl : image.thumbUrl} cols={cols} rows={rows} />
+  }, [image.fullsizeUrl, stdout, backend])
+  const url = fullReady ? image.fullsizeUrl : image.thumbUrl
+  return backend === 'kitty' ? (
+    <KittyImage url={url} cols={cols} rows={rows} />
+  ) : (
+    <ITerm2Image url={url} cols={cols} rows={rows} />
+  )
 }
 
 const HINT_ROWS = 1
@@ -74,8 +93,9 @@ export function ImageViewScreen({
   const displayAlt = current.alt.replace(/\s*\n+\s*/g, ' ').trim()
 
   // 縦横比が分かれば、枠いっぱいに収まる大きさを計算して自前で描く
-  const kittyLayout =
-    current.aspectRatio && prefersKitty(terminalInfo ?? {}, process.env)
+  const backend = imageBackend(terminalInfo ?? {}, process.env)
+  const ownLayout =
+    current.aspectRatio && backend !== 'fallback'
       ? thumbLayout([current.aspectRatio], {
           maxRows: imageHeight,
           maxCols: imageWidth,
@@ -88,12 +108,13 @@ export function ImageViewScreen({
   return (
     <Box flexDirection="column">
       <Box width={imageWidth} height={imageHeight} justifyContent="center">
-        {kittyLayout ? (
-          <KittyViewImage
+        {ownLayout && backend !== 'fallback' ? (
+          <ViewImage
             key={current.fullsizeUrl}
             image={current}
-            cols={kittyLayout.widths[0]}
-            rows={kittyLayout.rows}
+            cols={ownLayout.widths[0]}
+            rows={ownLayout.rows}
+            backend={backend}
           />
         ) : (
           <Image

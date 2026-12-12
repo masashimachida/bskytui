@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { Box, Text } from 'ink'
 import Image, { useTerminalInfo } from 'ink-picture'
 import { thumbLayout } from '../thumb-size.js'
-import { prefersKitty } from '../kitty.js'
+import { imageBackend } from '../iterm2.js'
 import { KittyImage } from './KittyImage.js'
+import { ITerm2Image } from './ITerm2Image.js'
 import { useTerminalSize } from '../../navigation/useTerminalSize.js'
 import type { ImageAttachment } from '../../api/types.js'
 
@@ -48,8 +49,8 @@ export function Thumbnails({ images, show, size }: { images: ImageAttachment[]; 
     },
   )
   const reservedRows = layout.rows + BOTTOM_MARGIN_ROWS
-  // kitty対応端末では自前の描画(位置・大きさを正確に指定できる)。それ以外はink-picture
-  const useKitty = prefersKitty(terminalInfo ?? {}, process.env)
+  // kitty・iTerm2方式の端末では自前の描画(位置・大きさを正確に指定できる)。それ以外はink-picture
+  const backend = imageBackend(terminalInfo ?? {}, process.env)
 
   if (!mounted) {
     return (
@@ -62,8 +63,10 @@ export function Thumbnails({ images, show, size }: { images: ImageAttachment[]; 
     <Box height={reservedRows} gap={GAP}>
       {images.map((img, i) => (
         <Box key={`${i}-${img.thumbUrl}`} width={layout.widths[i]} height={layout.rows}>
-          {useKitty ? (
+          {backend === 'kitty' ? (
             <KittyImage url={img.thumbUrl} cols={layout.widths[i]} rows={layout.rows} />
+          ) : backend === 'iterm2' ? (
+            <ITerm2Image url={img.thumbUrl} cols={layout.widths[i]} rows={layout.rows} />
           ) : (
             // altは枠の中に文字として描かれ、画像の余白から透けて見えるため空白にする
             <Image src={img.thumbUrl} width={layout.widths[i]} height={layout.rows} objectFit="contain" alt=" " />
