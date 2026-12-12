@@ -93,3 +93,10 @@ describe('textBufferReducer move-up/move-down', () => {
     expect(afterDown.preferredColumn).toBe(6) // preferredColumnもそのまま
   })
 })
+
+describe('set', () => {
+  it('内容を丸ごと置き換え、カーソルを末尾に置く', () => {
+    const state = textBufferReducer({ value: 'abc', cursor: 1, preferredColumn: 3 }, { type: 'set', value: '/tl' })
+    expect(state).toEqual({ value: '/tl', cursor: 3, preferredColumn: null })
+  })
+})

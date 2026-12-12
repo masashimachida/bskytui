@@ -14,6 +14,7 @@ import { parseInput } from './parse-input.js'
 import { isAtTop } from './scroll-state.js'
 import { currentScroll, currentView, initialNavState, navReducer } from './nav-state.js'
 import { addNew, clearMark, dividerIndex } from './new-marks.js'
+import { pushHistory } from './input-history.js'
 import type { NewMarks } from './new-marks.js'
 import { createTypableMap } from './typable-map.js'
 import { viewKey, viewLabel } from './view.js'
@@ -108,6 +109,8 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
 
   // 「ここから新着」の区切り線。表示ごとに、最後に送信してから自動更新で足された件数
   const [newMarks, setNewMarks] = useState<NewMarks>({})
+  // 入力欄の↑/↓で呼び出すコマンド履歴
+  const [history, setHistory] = useState<string[]>([])
 
   const appendedFor = useCallback((key: string) => {
     return (n: number) => {
@@ -262,6 +265,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
     if (busy) return
     setBusy(true)
     const parsed = parseInput(text)
+    setHistory((h) => pushHistory(h, text))
     // 何か送信したら、この表示の「ここから新着」は読んだものとして消す。
     // ただし/refreshは新着を見に行く操作なので、それまでの線を残し、取ってきた新着もその下に続ける
     if (!(parsed.type === 'command' && parsed.name === 'refresh')) setNewMarks((m) => clearMark(m, key))
@@ -344,6 +348,10 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
           availableRows={availableRows}
           typableMap={typableMap}
           newDividerIndex={dividerIndex(entries.length, newMarks[key])}
+          imageSize={
+            // スレッドでは画像を大きく。ただし1件が画面に収まらないと画像が出なくなるので、流れの高さの半分まで
+            view.name === 'thread' ? { maxRows: Math.max(4, Math.min(12, Math.floor(availableRows / 2))), maxCols: 200 } : undefined
+          }
           onVisibleCountChange={setVisibleCount}
         />
       )}
@@ -366,6 +374,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
           </Text>
         )}
         <ChatInput
+          history={history}
           separator={hasStatus}
           onDismiss={dismissMessage} key={inputGen} active={!busy && !images && !overlay && !askDelete} onSubmit={handleSubmit} onClear={() => {
             setInputGen((g) => g + 1)

@@ -37,6 +37,22 @@ behavior:
     expect(warnings).toEqual([])
   })
 
+  test('display.inlineImagesの既定値はtrue', () => {
+    expect(parseConfig('').config.display.inlineImages).toBe(true)
+  })
+
+  test('display.inlineImagesがfalseなら反映される', () => {
+    const { config, warnings } = parseConfig('display:\n  inlineImages: false\n')
+    expect(config.display.inlineImages).toBe(false)
+    expect(warnings).toEqual([])
+  })
+
+  test('display.inlineImagesがboolean以外なら既定値に戻し警告する', () => {
+    const { config, warnings } = parseConfig('display:\n  inlineImages: "no"\n')
+    expect(config.display.inlineImages).toBe(true)
+    expect(warnings).toEqual(['display.inlineImages: true/falseではないため既定値を使用します'])
+  })
+
   test('behavior.mouseScrollがtrueなら反映される', () => {
     const { config, warnings } = parseConfig('behavior:\n  mouseScroll: true\n')
     expect(config.behavior.mouseScroll).toBe(true)

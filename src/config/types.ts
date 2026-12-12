@@ -1,5 +1,7 @@
 export interface DisplayConfig {
   dateFormat: 'relative' | 'absolute'
+  // 流れの中に画像を小さく表示するか(falseなら[画像N枚]の文字だけ)
+  inlineImages: boolean
 }
 
 export interface BehaviorConfig {

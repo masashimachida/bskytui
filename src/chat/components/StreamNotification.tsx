@@ -6,6 +6,7 @@ import { useConfig } from '../../config/ConfigContext.js'
 import { StreamPost } from './StreamPost.js'
 import type { NotificationItem } from '../../api/types.js'
 import type { TypableMap } from '../typable-map.js'
+import type { ImageSize } from './Thumbnails.js'
 
 const DIM = '#666666'
 
@@ -24,7 +25,17 @@ const REASON_LABEL: Record<NotificationItem['reason'], string> = {
 // reply/mention/quote: 相手の投稿をそのまま流す(投稿にID)。
 // like/repost/follow: 相手のユーザーにID(グループ化時は代表1人)。like/repostは対象の自分の投稿も
 // 下に引用表示し、その投稿にもIDを振る。
-export function StreamNotification({ item, typableMap }: { item: NotificationItem; typableMap: TypableMap }) {
+export function StreamNotification({
+  item,
+  typableMap,
+  showImages,
+  imageSize,
+}: {
+  item: NotificationItem
+  typableMap: TypableMap
+  showImages?: boolean
+  imageSize?: ImageSize
+}) {
   const config = useConfig()
   const isPostNotification = item.reason === 'reply' || item.reason === 'mention' || item.reason === 'quote'
   const others = item.additionalAuthors?.length ?? 0
@@ -45,6 +56,8 @@ export function StreamNotification({ item, typableMap }: { item: NotificationIte
             post={item.subjectPost}
             typableMap={typableMap}
             replyToHandle={item.reason === 'reply' ? item.replyToHandle : undefined}
+            showImages={showImages}
+            imageSize={imageSize}
           />
         </Box>
       )}

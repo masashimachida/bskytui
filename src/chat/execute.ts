@@ -72,6 +72,7 @@ export const HELP_LINES = [
   '  /refresh                    表示中の流れを更新(新着をすぐ取得、スレッド・プロフィールは取り直す)',
   '  /help /logout /exit',
   '  PageUp/PageDown             過去へ / 最新へスクロール',
+  '  ↑/↓                         コマンドの履歴',
 ]
 
 const fail = (status: string): ExecuteResult => ({ ok: false, status, effects: [] })

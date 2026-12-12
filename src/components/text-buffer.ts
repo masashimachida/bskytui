@@ -13,6 +13,8 @@ export type TextBufferAction =
   | { type: 'move-right' }
   | { type: 'move-up'; maxWidth: number }
   | { type: 'move-down'; maxWidth: number }
+  // 内容を丸ごと置き換える(履歴の呼び出し用)。カーソルは末尾
+  | { type: 'set'; value: string }
 
 export const initialTextBufferState: TextBufferState = { value: '', cursor: 0, preferredColumn: null }
 
@@ -46,6 +48,8 @@ export function textBufferReducer(state: TextBufferState, action: TextBufferActi
       const cursor = rowColToCursor(state.value, row + 1, targetCol, action.maxWidth)
       return { ...state, cursor, preferredColumn: targetCol }
     }
+    case 'set':
+      return { value: action.value, cursor: action.value.length, preferredColumn: null }
     default:
       return state
   }

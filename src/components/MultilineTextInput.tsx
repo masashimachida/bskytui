@@ -19,6 +19,8 @@ export function MultilineTextInput({
   active,
   hint = 'Enter:投稿 Alt+Enter:改行 Esc:キャンセル',
   onLinesChange,
+  onHistoryUp,
+  onHistoryDown,
 }: {
   onSubmit: (text: string) => void
   // Escが押された。valueは押した時点の入力内容
@@ -27,6 +29,9 @@ export function MultilineTextInput({
   hint?: string
   // 表示中の本文行数(1〜VISIBLE_LINES)が変わったら知らせる。呼び出し側のレイアウト計算用
   onLinesChange?: (lines: number) => void
+  // カーソルが一番上/下の行で↑/↓が押されたら、履歴から入れ替える文を返す(なければundefined)
+  onHistoryUp?: (current: string) => string | undefined
+  onHistoryDown?: () => string | undefined
 }) {
   const [state, dispatch] = useReducer(textBufferReducer, initialTextBufferState)
   const { setCursorPosition } = useCursor()
@@ -105,10 +110,21 @@ export function MultilineTextInput({
         return
       }
       if (key.upArrow) {
+        // 一番上の行での↑は履歴(複数行の途中では従来どおり行移動)
+        if (onHistoryUp && cursorRowCol(state.value, state.cursor, availableWidth).row === 0) {
+          const value = onHistoryUp(state.value)
+          if (value !== undefined) dispatch({ type: 'set', value })
+          return
+        }
         dispatch({ type: 'move-up', maxWidth: availableWidth })
         return
       }
       if (key.downArrow) {
+        if (onHistoryDown && cursorRowCol(state.value, state.cursor, availableWidth).row >= lines.length - 1) {
+          const value = onHistoryDown()
+          if (value !== undefined) dispatch({ type: 'set', value })
+          return
+        }
         dispatch({ type: 'move-down', maxWidth: availableWidth })
         return
       }

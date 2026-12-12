@@ -3,6 +3,8 @@ import { Box, Text } from 'ink'
 import { formatPostDate } from '../../api/format.js'
 import { useConfig } from '../../config/ConfigContext.js'
 import { imageLabel } from '../stream-entry.js'
+import { DEFAULT_IMAGE_SIZE, Thumbnails } from './Thumbnails.js'
+import type { ImageSize } from './Thumbnails.js'
 import type { PostSummary } from '../../api/types.js'
 import type { TypableMap } from '../typable-map.js'
 
@@ -14,6 +16,8 @@ export function StreamPost({
   repostedByHandle,
   replyToHandle,
   isContext,
+  showImages,
+  imageSize = DEFAULT_IMAGE_SIZE,
 }: {
   post: PostSummary
   typableMap: TypableMap
@@ -21,6 +25,9 @@ export function StreamPost({
   replyToHandle?: string
   // 返信スライスの文脈として添えられたroot/parent。本体より控えめに表示する
   isContext?: boolean
+  // 画像を描画してよいか(画面に全体が収まっていて、スクロールが落ち着いているとき)
+  showImages?: boolean
+  imageSize?: ImageSize
 }) {
   const config = useConfig()
   const id = typableMap.idFor({ kind: 'post', post })
@@ -42,7 +49,11 @@ export function StreamPost({
       </Box>
       <Box flexDirection="column">
         {post.text !== '' && <Text dimColor={isContext}>{post.text}</Text>}
-        {label && <Text color={DIM}>{label}</Text>}
+        {config.display.inlineImages && post.images.length > 0 ? (
+          <Thumbnails images={post.images} show={!!showImages} size={imageSize} />
+        ) : (
+          label && <Text color={DIM}>{label}</Text>
+        )}
         {post.quotedPost?.status === 'available' && (
           <Box borderStyle="round" borderColor={DIM} paddingX={1} flexDirection="column">
             <Box>

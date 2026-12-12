@@ -24,6 +24,14 @@ function parseDisplay(raw: unknown, warnings: string[]): Config['display'] {
     }
   }
 
+  if (raw.inlineImages !== undefined) {
+    if (typeof raw.inlineImages === 'boolean') {
+      result.inlineImages = raw.inlineImages
+    } else {
+      warnings.push('display.inlineImages: true/falseではないため既定値を使用します')
+    }
+  }
+
   return result
 }
 

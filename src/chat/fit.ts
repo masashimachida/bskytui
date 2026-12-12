@@ -14,3 +14,12 @@ export function fitFromBottom(heights: number[], available: number): { count: nu
   }
   return { count, tallBottom: false }
 }
+
+// 流れの中で画像を描画してよい先頭の位置(この位置以降のエントリに画像を出す)。
+// 画像の描画部品は端末へ直接書き込むため、上端で切れているエントリや画面外のエントリに出すと
+// 表示が壊れる。画面に全体が収まっている下側のエントリだけに限る。
+export function imagesShownFrom(heights: number[], available: number): number {
+  const fit = fitFromBottom(heights, available)
+  if (fit.tallBottom) return heights.length
+  return heights.length - fit.count
+}
