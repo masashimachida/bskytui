@@ -4,7 +4,6 @@ export type CommandName =
   | 'tl' | 'notif' | 'feed' | 'back' | 'help' | 'logout' | 'quit' | 'exit' | 'refresh'
 
 export type ParsedInput =
-  | { type: 'empty' }
   | { type: 'post'; text: string }
   | { type: 'command'; name: CommandName; id?: string; text?: string; arg?: string }
   | { type: 'error'; message: string }
@@ -19,7 +18,8 @@ const NO_ARG: CommandName[] = ['tl', 'notif', 'back', 'help', 'logout', 'quit', 
 
 export function parseInput(raw: string): ParsedInput {
   const trimmed = raw.trim()
-  if (!trimmed) return { type: 'empty' }
+  // 何も入れずにEnterしたら、表示中の流れを更新する(/refreshの短縮)
+  if (!trimmed) return { type: 'command', name: 'refresh' }
   if (trimmed.startsWith('//')) return { type: 'post', text: trimmed.slice(1) }
   if (!trimmed.startsWith('/')) return { type: 'post', text: trimmed }
 

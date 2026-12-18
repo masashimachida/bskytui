@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { parseInput } from './parse-input.js'
 
 describe('parseInput', () => {
-  it('空白だけならempty', () => {
-    expect(parseInput('  ')).toEqual({ type: 'empty' })
+  it('空のまま(空白だけでも)Enterしたら/refreshと同じ', () => {
+    expect(parseInput('')).toEqual({ type: 'command', name: 'refresh' })
+    expect(parseInput('  \n')).toEqual({ type: 'command', name: 'refresh' })
   })
 
   it('スラッシュで始まらなければ投稿(前後の空白はtrim)', () => {

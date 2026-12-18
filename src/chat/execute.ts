@@ -71,6 +71,7 @@ export const HELP_LINES = [
   '  /back                       前の表示へ (入力欄もメッセージも空のときの Esc でも戻る)',
   '  /refresh                    表示中の流れを更新(新着をすぐ取得、スレッド・プロフィールは取り直す)',
   '  /help /logout /exit',
+  '  空のままEnter               /refresh と同じ',
   '  PageUp/PageDown             過去へ / 最新へスクロール',
   '  ↑/↓                         コマンドの履歴',
   '  Tab                         コマンド名・IDを補完(続けて押すと次の候補)',
@@ -140,7 +141,6 @@ export async function deleteById(id: string, ctx: ExecuteContext): Promise<Execu
 }
 
 export async function execute(parsed: ParsedInput, ctx: ExecuteContext): Promise<ExecuteResult> {
-  if (parsed.type === 'empty') return { ok: true, effects: [] }
   if (parsed.type === 'error') return fail(parsed.message)
 
   if (parsed.type === 'post') {
