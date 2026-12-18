@@ -143,7 +143,28 @@ export function trimUrl(url: string): string {
 }
 
 // クリックした位置にあるURL。折り返されて複数行にまたがるURLもつなげて返す
+// リンクの行き先と、画面上でそのリンクが占める範囲(下線を引く範囲)
+export interface LinkRange {
+  url: string
+  spans: Span[]
+}
+
+// 文字の位置の並び(UTF-16の単位ごと)のうち from〜to を、行ごとの範囲にまとめる
+function spansOf(positions: Pos[], from: number, to: number): Span[] {
+  const spans: Span[] = []
+  for (const q of positions.slice(from, to)) {
+    const last = spans[spans.length - 1]
+    if (last && last.row === q.row) last.to = Math.max(last.to, q.col)
+    else spans.push({ row: q.row, from: q.col, to: q.col })
+  }
+  return spans
+}
+
 export function urlAt(grid: Grid, pos: Pos): string | undefined {
+  return urlRangeAt(grid, pos)?.url
+}
+
+export function urlRangeAt(grid: Grid, pos: Pos): LinkRange | undefined {
   const p = snapToCell(grid, pos)
   const first = tokenAt(grid, p.row, p.col)
   if (!first) return undefined
@@ -178,7 +199,7 @@ export function urlAt(grid: Grid, pos: Pos): string | undefined {
   const clicked = positions.findIndex((q) => q.row === p.row && q.col === p.col)
   for (const m of text.matchAll(URL_PATTERN)) {
     const url = trimUrl(m[0])
-    if (clicked >= m.index && clicked < m.index + url.length) return url
+    if (clicked >= m.index && clicked < m.index + url.length) return { url, spans: spansOf(positions, m.index, m.index + url.length) }
   }
   return undefined
 }
@@ -195,12 +216,17 @@ const LINK_CONTEXT_ROWS = 3
 // 本文中のリンク(Blueskyは長いURLを「example.com/abc...」のように縮めて本文に入れ、本当のURLはfacetに持つ)。
 // クリックした位置が、画面に出ている投稿のリンクの文字に当たっていれば、そのリンク先を返す
 export function linkAt(grid: Grid, pos: Pos, links: { text: string; uri: string }[]): string | undefined {
+  return linkRangeAt(grid, pos, links)?.url
+}
+
+export function linkRangeAt(grid: Grid, pos: Pos, links: { text: string; uri: string }[]): LinkRange | undefined {
   const p = snapToCell(grid, pos)
   if (links.length === 0 || isSeparator(grid.cell(p.row, p.col))) return undefined
 
   // 前後の行の中身を、行の区切りなしでつなげる(Inkの折り返しは区切りに文字を足さない)
   let text = ''
   let clicked = -1
+  const positions: Pos[] = []
   for (let row = Math.max(0, p.row - LINK_CONTEXT_ROWS); row <= Math.min(grid.rows - 1, p.row + LINK_CONTEXT_ROWS); row++) {
     const start = rowStart(grid, row)
     const end = rowEnd(grid, row)
@@ -209,22 +235,24 @@ export function linkAt(grid: Grid, pos: Pos, links: { text: string; uri: string 
       const cell = grid.cell(row, col)
       if (!cell || cell.width === 0) continue
       if (row === p.row && col === p.col) clicked = text.length
-      text += cell.chars === '' ? ' ' : cell.chars
+      const chars = cell.chars === '' ? ' ' : cell.chars
+      text += chars
+      for (let i = 0; i < chars.length; i++) positions.push({ row, col })
     }
   }
   if (clicked < 0) return undefined
 
-  let best: { text: string; uri: string } | undefined
+  let best: { link: { text: string; uri: string }; at: number } | undefined
   for (const link of links) {
-    if (best && link.text.length <= best.text.length) continue
+    if (best && link.text.length <= best.link.text.length) continue
     for (let i = text.indexOf(link.text); i !== -1; i = text.indexOf(link.text, i + 1)) {
       if (clicked >= i && clicked < i + link.text.length) {
-        best = link
+        best = { link, at: i }
         break
       }
     }
   }
-  return best?.uri
+  return best && { url: best.link.uri, spans: spansOf(positions, best.at, best.at + best.link.text.length) }
 }
 
 // 同じ場所をこの時間内に続けて押したら、ダブル・トリプルクリックとみなす

@@ -57,8 +57,8 @@ export class ScreenMirror implements Grid {
     return c && { chars: c.getChars(), width: c.getWidth() }
   }
 
-  // 範囲のマスを、元の色・装飾のまま(highlightなら反転させて)描き直すエスケープシーケンス
-  paint(spans: Span[], highlight: boolean): string {
+  // 範囲のマスを、元の色・装飾に style の反転・下線を重ねて描き直すエスケープシーケンス(何も重ねなければ元どおり)
+  paint(spans: Span[], style: (row: number, col: number) => CellStyle): string {
     let out = ''
     for (const span of spans) {
       let col = span.from
@@ -68,7 +68,7 @@ export class ScreenMirror implements Grid {
         const c = this.bufferCell(span.row, col)
         if (!c) break
         if (c.getWidth() === 0) continue
-        out += sgr(c, highlight) + (c.getChars() || ' ')
+        out += sgr(c, style(span.row, col)) + (c.getChars() || ' ')
       }
     }
     return out === '' ? '' : `\x1b7${out}\x1b[0m\x1b8`
@@ -89,14 +89,20 @@ function color(mode: 'fg' | 'bg', c: BufferCell): string {
   return `${base + 8};2;${(value >> 16) & 255};${(value >> 8) & 255};${value & 255}`
 }
 
-function sgr(c: BufferCell, highlight: boolean): string {
+// 選択中は反転、マウスの下のリンクは下線
+export interface CellStyle {
+  inverse?: boolean
+  underline?: boolean
+}
+
+function sgr(c: BufferCell, style: CellStyle): string {
   const codes = ['0', color('fg', c), color('bg', c)]
   if (c.isBold()) codes.push('1')
   if (c.isDim()) codes.push('2')
   if (c.isItalic()) codes.push('3')
-  if (c.isUnderline()) codes.push('4')
+  if (c.isUnderline() || style.underline) codes.push('4')
   if (c.isStrikethrough()) codes.push('9')
-  if (!!c.isInverse() !== highlight) codes.push('7')
+  if (!!c.isInverse() !== !!style.inverse) codes.push('7')
   return `\x1b[${codes.join(';')}m`
 }
 

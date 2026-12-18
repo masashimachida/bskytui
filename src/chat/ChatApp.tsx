@@ -35,7 +35,7 @@ import { unreadNotice } from './unread-notice.js'
 import { statusClearDelay } from './status-timeout.js'
 import { entryLinks, visiblePostUris } from './stream-entry.js'
 import type { StreamEntry } from './stream-entry.js'
-import { linkAt } from './selection.js'
+import { linkRangeAt } from './selection.js'
 import type { TypableMap } from './typable-map.js'
 
 const UNREAD_POLL_INTERVAL_MS = 60000
@@ -146,7 +146,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
         open(url).catch(() => {})
         setStatus({ text: `リンクを開きました: ${sanitizeText(url)}`, error: false })
       },
-      linkAt: (grid, pos) => linkAt(grid, pos, entryLinks(entriesRef.current)),
+      linkRangeAt: (grid, pos) => linkRangeAt(grid, pos, entryLinks(entriesRef.current)),
       onCopied: () => setStatus({ text: 'コピーしました', error: false }),
       onCopyFailed: () => setStatus({ text: 'コピーに失敗しました', error: true }),
       onRestored: scheduleITerm2Repaint,

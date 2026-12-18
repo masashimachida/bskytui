@@ -41,17 +41,24 @@ describe('ScreenMirror', () => {
 
   it('反転表示は元の色を保ったまま反転を足し、戻すときは反転を外す', async () => {
     const m = await mirrorOf('\x1b[31mab\x1b[0m')
-    expect(m.paint([{ row: 0, from: 0, to: 1 }], true)).toBe('\x1b7\x1b[1;1H\x1b[0;31;49;7ma\x1b[0;31;49;7mb\x1b[0m\x1b8')
-    expect(m.paint([{ row: 0, from: 0, to: 1 }], false)).toBe('\x1b7\x1b[1;1H\x1b[0;31;49ma\x1b[0;31;49mb\x1b[0m\x1b8')
+    expect(m.paint([{ row: 0, from: 0, to: 1 }], () => ({ inverse: true }))).toBe('\x1b7\x1b[1;1H\x1b[0;31;49;7ma\x1b[0;31;49;7mb\x1b[0m\x1b8')
+    expect(m.paint([{ row: 0, from: 0, to: 1 }], () => ({}))).toBe('\x1b7\x1b[1;1H\x1b[0;31;49ma\x1b[0;31;49mb\x1b[0m\x1b8')
   })
 
   it('全角の右半分から始まる範囲は、文字の頭から描く', async () => {
     const m = await mirrorOf('あい')
-    expect(m.paint([{ row: 0, from: 1, to: 2 }], true)).toBe('\x1b7\x1b[1;1H\x1b[0;39;49;7mあ\x1b[0;39;49;7mい\x1b[0m\x1b8')
+    expect(m.paint([{ row: 0, from: 1, to: 2 }], () => ({ inverse: true }))).toBe('\x1b7\x1b[1;1H\x1b[0;39;49;7mあ\x1b[0;39;49;7mい\x1b[0m\x1b8')
+  })
+
+  it('下線を重ねられ、マスごとに見た目を変えられる', async () => {
+    const m = await mirrorOf('ab')
+    expect(m.paint([{ row: 0, from: 0, to: 1 }], (_r, c) => (c === 0 ? { underline: true } : { inverse: true, underline: true }))).toBe(
+      '\x1b7\x1b[1;1H\x1b[0;39;49;4ma\x1b[0;39;49;4;7mb\x1b[0m\x1b8',
+    )
   })
 
   it('RGBと256色も描き直せる', async () => {
     const m = await mirrorOf('\x1b[38;2;255;165;0;48;5;100mz')
-    expect(m.paint([{ row: 0, from: 0, to: 0 }], false)).toContain('\x1b[0;38;2;255;165;0;48;5;100mz')
+    expect(m.paint([{ row: 0, from: 0, to: 0 }], () => ({}))).toContain('\x1b[0;38;2;255;165;0;48;5;100mz')
   })
 })

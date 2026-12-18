@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import stringWidth from 'string-width'
-import { clickCount, lineRange, linkAt, rowSpans, selectedText, snapToCell, urlAt, wordRange } from './selection.js'
+import { clickCount, lineRange, linkAt, linkRangeAt, rowSpans, selectedText, snapToCell, urlAt, urlRangeAt, wordRange } from './selection.js'
 import type { Grid } from './selection.js'
 
 // 文字列の配列から、端末のマス目と同じ並び(全角は2マス目が幅0の空セル)を作る
@@ -154,6 +154,25 @@ describe('linkAt', () => {
     const g = grid(['go example.com/abc... now'])
     const both = [{ text: 'example.com', uri: 'https://short/' }, ...links]
     expect(linkAt(g, { row: 0, col: 5 }, both)).toBe('https://example.com/abcdef')
+  })
+})
+
+describe('urlRangeAt / linkRangeAt', () => {
+  it('URLが画面上で占める範囲を、折り返しも含めて行ごとに返す', () => {
+    const g = grid(['  https://example.com/very', '  /long/path', '  next'], 26)
+    expect(urlRangeAt(g, { row: 1, col: 4 })).toEqual({
+      url: 'https://example.com/very/long/path',
+      spans: [
+        { row: 0, from: 2, to: 25 },
+        { row: 1, from: 2, to: 11 },
+      ],
+    })
+  })
+
+  it('縮められたリンクの範囲(全角の右半分も含む位置で)', () => {
+    const g = grid(['見て example.com/a... です'])
+    const links = [{ text: 'example.com/a...', uri: 'https://example.com/abc' }]
+    expect(linkRangeAt(g, { row: 0, col: 8 }, links)).toEqual({ url: 'https://example.com/abc', spans: [{ row: 0, from: 5, to: 20 }] })
   })
 })
 

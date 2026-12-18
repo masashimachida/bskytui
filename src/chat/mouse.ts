@@ -1,7 +1,8 @@
-// behavior.mouseScroll: true のときだけ使うマウスレポーティング(ボタン押下中の移動も報告する1002 + SGR拡張形式)。
+// behavior.mouseScroll: true のときだけ使うマウスレポーティング(ボタンを押していない移動も報告する1003 + SGR拡張形式)。
+// 移動はリンクの上に来たら下線を引くのに使う。
 // 有効にすると端末の通常のドラッグ選択・リンクのクリックが効かなくなるため、選択とリンクはアプリ側で扱う(mouse-selection.ts)。
-export const ENABLE_MOUSE = '\x1b[?1002h\x1b[?1006h'
-export const DISABLE_MOUSE = '\x1b[?1002l\x1b[?1006l'
+export const ENABLE_MOUSE = '\x1b[?1003h\x1b[?1006h'
+export const DISABLE_MOUSE = '\x1b[?1003l\x1b[?1006l'
 
 // SGR形式: ESC [ < b ; x ; y (M|m)。InkのuseInputにはESCが剥がされて届くことがあるため両方受理する。
 const SGR_MOUSE = /\x1b?\[<(\d+);(\d+);(\d+)([Mm])/g
@@ -11,10 +12,13 @@ const WHEEL_DOWN = 65
 // 戻る・進むなどの追加ボタン
 const EXTRA_BUTTONS = 128
 const MOTION = 32
+// 移動の報告で、どのボタンも押していないことを示す番号
+const NO_BUTTON = 3
 // Shift=4 Alt=8 Ctrl=16
 const MODIFIERS = 4 | 8 | 16
 
-export type MouseEventType = 'press' | 'drag' | 'release' | 'wheel-up' | 'wheel-down'
+// move: ボタンを押さずに動かした。drag: ボタンを押したまま動かした
+export type MouseEventType = 'press' | 'drag' | 'move' | 'release' | 'wheel-up' | 'wheel-down'
 
 // row・colは画面の左上を0とする
 export interface MouseEvent {
@@ -38,7 +42,7 @@ export function parseMouseEvents(input: string): { events: MouseEvent[]; rest: s
       return ''
     }
     const button = b & 3
-    const type: MouseEventType = final === 'm' ? 'release' : b & MOTION ? 'drag' : 'press'
+    const type: MouseEventType = final === 'm' ? 'release' : b & MOTION ? (button === NO_BUTTON ? 'move' : 'drag') : 'press'
     events.push({ type, button, row, col })
     return ''
   })

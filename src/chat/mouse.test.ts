@@ -18,9 +18,9 @@ describe('extractWheelEvents', () => {
     expect(extractWheelEvents('abc')).toEqual({ wheel: [], rest: 'abc' })
   })
 
-  it('有効化・無効化シーケンス(ドラッグ中の移動も受け取る1002)', () => {
-    expect(ENABLE_MOUSE).toBe('\x1b[?1002h\x1b[?1006h')
-    expect(DISABLE_MOUSE).toBe('\x1b[?1002l\x1b[?1006l')
+  it('有効化・無効化シーケンス(ボタンを押していない移動も受け取る1003)', () => {
+    expect(ENABLE_MOUSE).toBe('\x1b[?1003h\x1b[?1006h')
+    expect(DISABLE_MOUSE).toBe('\x1b[?1003l\x1b[?1006l')
   })
 })
 
@@ -34,6 +34,10 @@ describe('parseMouseEvents', () => {
       ],
       rest: '',
     })
+  })
+
+  it('ボタンを押していない移動(35)はmove', () => {
+    expect(parseMouseEvents('[<35;5;2M').events).toEqual([{ type: 'move', button: 3, row: 1, col: 4 }])
   })
 
   it('ホイールは上下を区別する', () => {
