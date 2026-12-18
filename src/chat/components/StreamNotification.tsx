@@ -4,6 +4,7 @@ import { formatPostDate } from '../../api/format.js'
 import { REACTION_NOTIFICATION_REASONS } from '../../api/client.js'
 import { useConfig } from '../../config/ConfigContext.js'
 import { StreamPost } from './StreamPost.js'
+import { LinkedText } from './LinkedText.js'
 import type { NotificationItem } from '../../api/types.js'
 import type { TypableMap } from '../typable-map.js'
 import type { ImageSize } from './Thumbnails.js'
@@ -66,9 +67,12 @@ export function StreamNotification({
           <Box flexShrink={0} marginRight={1}>
             <Text color="cyan">{typableMap.idFor({ kind: 'post', post: item.subjectPost })}</Text>
           </Box>
-          <Text color={DIM} wrap="truncate-end">
-            {item.subjectPost.text.replace(/\s*\n+\s*/g, ' ').trim()}
-          </Text>
+          <LinkedText
+            text={item.subjectPost.text.replace(/\s*\n+\s*/g, ' ').trim()}
+            links={item.subjectPost.links}
+            color={DIM}
+            wrap="truncate-end"
+          />
         </Box>
       )}
     </Box>

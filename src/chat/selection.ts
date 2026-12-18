@@ -129,10 +129,11 @@ function reachesEdge(grid: Grid, row: number, to: number): boolean {
 }
 
 const URL_SAFE = /^[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/
-const URL = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g
+export const URL_PATTERN = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g
 const MAX_WRAP_LINES = 10
 
-function trimUrl(url: string): string {
+// URLの末尾に付いた句読点や、対になっていない閉じ括弧を外す
+export function trimUrl(url: string): string {
   let u = url
   for (;;) {
     if (/[.,;:!?'"]$/.test(u)) u = u.slice(0, -1)
@@ -175,7 +176,7 @@ export function urlAt(grid: Grid, pos: Pos): string | undefined {
     for (const col of t.cols) positions.push({ row: s.row, col })
   }
   const clicked = positions.findIndex((q) => q.row === p.row && q.col === p.col)
-  for (const m of text.matchAll(URL)) {
+  for (const m of text.matchAll(URL_PATTERN)) {
     const url = trimUrl(m[0])
     if (clicked >= m.index && clicked < m.index + url.length) return url
   }
