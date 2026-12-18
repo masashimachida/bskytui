@@ -6,6 +6,10 @@ export const DISABLE_MOUSE = '\x1b[?1002l\x1b[?1006l'
 // SGR形式: ESC [ < b ; x ; y (M|m)。InkのuseInputにはESCが剥がされて届くことがあるため両方受理する。
 const SGR_MOUSE = /\x1b?\[<(\d+);(\d+);(\d+)([Mm])/g
 const WHEEL = 64
+const WHEEL_UP = 64
+const WHEEL_DOWN = 65
+// 戻る・進むなどの追加ボタン
+const EXTRA_BUTTONS = 128
 const MOTION = 32
 // Shift=4 Alt=8 Ctrl=16
 const MODIFIERS = 4 | 8 | 16
@@ -26,8 +30,11 @@ export function parseMouseEvents(input: string): { events: MouseEvent[]; rest: s
     const b = Number(code) & ~MODIFIERS
     const row = Number(y) - 1
     const col = Number(x) - 1
+    // 縦のホイールだけ使う。横のホイール(トラックパッドの横スワイプ)と追加ボタンは無視する
+    if (b >= EXTRA_BUTTONS) return ''
     if (b & WHEEL) {
-      events.push({ type: (b & 1) === 0 ? 'wheel-up' : 'wheel-down', button: b, row, col })
+      if (b === WHEEL_UP) events.push({ type: 'wheel-up', button: b, row, col })
+      else if (b === WHEEL_DOWN) events.push({ type: 'wheel-down', button: b, row, col })
       return ''
     }
     const button = b & 3

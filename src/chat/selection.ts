@@ -99,10 +99,9 @@ function textOf(grid: Grid, row: number, from: number, to: number): { text: stri
   for (let col = from; col <= to; col++) {
     const cell = grid.cell(row, col)
     if (!cell || cell.width === 0) continue
-    for (const ch of cell.chars) {
-      text += ch
-      cols.push(col)
-    }
+    // 位置はUTF-16の単位で数える(正規表現の一致位置と合わせるため。絵文字は2単位)
+    text += cell.chars
+    for (let i = 0; i < cell.chars.length; i++) cols.push(col)
   }
   return { text, cols }
 }
@@ -120,10 +119,11 @@ function lastToken(grid: Grid, row: number): [number, number] | undefined {
 }
 
 // toで終わるかたまりが、行の幅いっぱいまで埋まっているか(=折り返しで次の行に続いている)。
-// 画面の右端に達しているか、余白1マスを挟んで枠線に達していれば埋まっているとみなす
+// 画面の右端ちょうどに達しているか、余白1マスを挟んで枠線に達していれば埋まっているとみなす。
+// 枠のない行で右端の手前に空きがあるのは、単語の区切りで折り返した(次の行は別の単語)ということ
 function reachesEdge(grid: Grid, row: number, to: number): boolean {
+  if (to >= grid.cols - 1) return true
   let col = to + 1
-  if (col >= grid.cols - 1) return true
   if (isBlank(grid.cell(row, col))) col++
   return col < grid.cols && BORDER.test(grid.cell(row, col)?.chars ?? '')
 }

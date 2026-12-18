@@ -1,5 +1,5 @@
 import xterm from '@xterm/headless'
-import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes'
 import type { Cell, Grid, Span } from './selection.js'
 
 // Inkは描いた画面の中身を外へ出さないので、端末へ書き出したものを画面外の仮想端末(xterm)にも流し、
@@ -16,9 +16,9 @@ export class ScreenMirror implements Grid {
   constructor(cols: number, rows: number) {
     // 実際の端末ではOSの端末ドライバが \n を \r\n に変えて届けるので、仮想端末でも同じ扱いにする(convertEol)
     this.term = new xterm.Terminal({ cols, rows, scrollback: 0, allowProposedApi: true, convertEol: true })
-    this.term.loadAddon(new Unicode11Addon() as never)
-    // 絵文字を2マスとして数える(Inkのstring-widthに合わせる)
-    this.term.unicode.activeVersion = '11'
+    // 文字の幅を、見た目の1文字(書記素)単位でInkのstring-widthと同じに数える。
+    // コードポイント単位で数えると ❤️ が1マス、👍🏽 が4マスになり、Inkの描いた行より長くなって下の行がずれる
+    this.term.loadAddon(new UnicodeGraphemesAddon() as never)
   }
 
   get rows(): number {

@@ -48,6 +48,10 @@ describe('parseMouseEvents', () => {
     expect(parseMouseEvents('[<2;1;1M').events).toEqual([{ type: 'press', button: 2, row: 0, col: 0 }])
   })
 
+  it('横のホイール(66・67)と追加ボタン(128以上)は無視する(シーケンスは取り除く)', () => {
+    expect(parseMouseEvents('[<66;1;1M[<67;1;1Ma[<128;1;1M[<129;1;1m')).toEqual({ events: [], rest: 'a' })
+  })
+
   it('マウス以外の文字は残す', () => {
     expect(parseMouseEvents('a[<0;1;1Mb')).toEqual({ events: [{ type: 'press', button: 0, row: 0, col: 0 }], rest: 'ab' })
   })

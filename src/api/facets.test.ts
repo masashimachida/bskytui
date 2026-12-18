@@ -36,8 +36,34 @@ describe('extractLinks', () => {
   })
 
   it('表示する本文と同じく制御文字を取り除く', () => {
-    const text = 'a\x1bb link'
-    const facets = [{ index: { byteStart: 0, byteEnd: 3 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://x.com/' }] }]
-    expect(extractLinks(text, facets)).toEqual([{ text: 'ab', uri: 'https://x.com/' }])
+    const text = 'x.co\x1bm/a link'
+    const facets = [{ index: { byteStart: 0, byteEnd: 8 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://x.com/a' }] }]
+    expect(extractLinks(text, facets)).toEqual([{ text: 'x.com/a', uri: 'https://x.com/a' }])
+  })
+
+  it('リンク先に紛れ込ませた制御文字(端末への命令)は、URLの正規化でエスケープされる', () => {
+    const text = 'x.com/a...'
+    const [link] = extractLinks(text, [linkFacet(text, text, 'https://x.com/a\x1b]52;c;QUJD\x1b\\b')])
+    expect(link.uri).not.toMatch(/[\x00-\x1f\x7f]/)
+    expect(link.uri.startsWith('https://x.com/a')).toBe(true)
+  })
+
+  it('表示の文字列がリンク先のドメインで始まらないもの(偽装の恐れ)は使わない', () => {
+    const cases: [string, string][] = [
+      ['a.com', 'https://evil.example/'],
+      ['こちら', 'https://x.com/'],
+      ['a.com.evil.example/x', 'https://a.com/'],
+    ]
+    for (const [shown, uri] of cases) expect(extractLinks(shown, [linkFacet(shown, shown, uri)])).toEqual([])
+  })
+
+  it('www.の有無やスキームの有無は問わない', () => {
+    const cases: [string, string][] = [
+      ['example.com/abc...', 'https://www.example.com/abcdef'],
+      ['www.example.com/abc...', 'https://www.example.com/abcdef'],
+      ['https://example.com/abc', 'https://example.com/abc'],
+      ['Example.COM', 'https://example.com/'],
+    ]
+    for (const [shown, uri] of cases) expect(extractLinks(shown, [linkFacet(shown, shown, uri)])).toHaveLength(1)
   })
 })

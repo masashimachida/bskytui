@@ -20,6 +20,8 @@ export interface SelectionDeps {
   linkAt?: (grid: Grid, pos: Pos) => string | undefined
   onCopied: (text: string) => void
   onCopyFailed: () => void
+  // 選択の反転表示を戻した(画像のマスも文字で上書きしたので、iTerm2方式の画像を置き直してほしい)
+  onRestored?: () => void
   now?: () => number
   setTimer?: (fn: () => void, ms: number) => unknown
   clearTimer?: (timer: unknown) => void
@@ -87,9 +89,12 @@ export class MouseSelection {
   }
 
   private setSpans(next: Span[]): void {
-    const out = (this.spans.length > 0 ? this.screen.paint(this.spans, false) : '') + (next.length > 0 ? this.screen.paint(next, true) : '')
+    const restored = this.spans.length > 0
+    const out = (restored ? this.screen.paint(this.spans, false) : '') + (next.length > 0 ? this.screen.paint(next, true) : '')
     this.spans = next
     if (out) this.deps.write(out)
+    // ドラッグ中は動かすたびに描き直さず、離したときにまとめて置き直す
+    if (restored && !this.anchor) this.deps.onRestored?.()
   }
 
   private press(pos: Pos): void {
@@ -119,9 +124,11 @@ export class MouseSelection {
     if (!anchor) return
     if (this.dragged) {
       this.copySelection()
+      this.deps.onRestored?.()
       return
     }
-    const url = this.deps.linkAt?.(this.screen, pos) ?? urlAt(this.screen, pos)
+    // 画面に完全なURLが出ていればそれを優先し、縮められたリンクだけ投稿のリンク情報から引く
+    const url = urlAt(this.screen, pos) ?? this.deps.linkAt?.(this.screen, pos)
     if (url) {
       const setTimer = this.deps.setTimer ?? setTimeout
       this.openTimer = setTimer(() => {

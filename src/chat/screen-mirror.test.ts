@@ -22,6 +22,13 @@ describe('ScreenMirror', () => {
     expect(selectedText(m, [{ row: 1, from: 0, to: 19 }])).toBe('abc')
   })
 
+  it('異体字セレクタ・肌の色・ZWJの絵文字もInkと同じ幅で数え、下の行がずれない', async () => {
+    const m = await mirrorOf('👍🏽abcdefgh\n❤️👨‍👩‍👧x\nNEXT', 10)
+    expect(selectedText(m, [{ row: 0, from: 0, to: 9 }])).toBe('👍🏽abcdefgh')
+    expect(selectedText(m, [{ row: 1, from: 0, to: 9 }])).toBe('❤️👨‍👩‍👧x')
+    expect(selectedText(m, [{ row: 2, from: 0, to: 9 }])).toBe('NEXT')
+  })
+
   it('\\n だけの改行でも行頭に戻る(実際の端末と同じ)', async () => {
     const m = await mirrorOf('ab\ncd')
     expect(selectedText(m, [{ row: 1, from: 0, to: 19 }])).toBe('cd')

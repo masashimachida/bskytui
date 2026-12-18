@@ -13,7 +13,8 @@ import { parseMouseEvents } from './mouse.js'
 import { MouseSelection } from './mouse-selection.js'
 import { screenMirror } from './screen-mirror.js'
 import { copyToClipboard } from './clipboard.js'
-import { isSafeExternalUrl } from '../api/sanitize.js'
+import { isSafeExternalUrl, sanitizeText } from '../api/sanitize.js'
+import { scheduleITerm2Repaint } from './components/ITerm2Image.js'
 import { parseInput } from './parse-input.js'
 import { isAtTop, pageStep } from './scroll-state.js'
 import { currentScroll, currentView, initialNavState, navReducer } from './nav-state.js'
@@ -143,11 +144,12 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
       openUrl: (url) => {
         if (!isSafeExternalUrl(url)) return
         open(url).catch(() => {})
-        setStatus({ text: `リンクを開きました: ${url}`, error: false })
+        setStatus({ text: `リンクを開きました: ${sanitizeText(url)}`, error: false })
       },
       linkAt: (grid, pos) => linkAt(grid, pos, entryLinks(entriesRef.current)),
       onCopied: () => setStatus({ text: 'コピーしました', error: false }),
       onCopyFailed: () => setStatus({ text: 'コピーに失敗しました', error: true }),
+      onRestored: scheduleITerm2Repaint,
     })
   }, [])
   useEffect(() => {

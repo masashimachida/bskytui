@@ -159,6 +159,20 @@ describe('MouseSelection', () => {
     expect(sel.hasSelection).toBe(false)
   })
 
+  it('選択を戻したときとドラッグを離したときに、画面の画像を描き直すよう知らせる(ドラッグ中は知らせない)', () => {
+    const onRestored = vi.fn()
+    const { scr, deps } = setup(['hello world'])
+    const sel = new MouseSelection(scr, { ...deps, onRestored })
+    sel.handle({ type: 'press', button: 0, row: 0, col: 0 })
+    sel.handle({ type: 'drag', button: 0, row: 0, col: 4 })
+    sel.handle({ type: 'drag', button: 0, row: 0, col: 2 })
+    expect(onRestored).not.toHaveBeenCalled()
+    sel.handle({ type: 'release', button: 0, row: 0, col: 2 })
+    expect(onRestored).toHaveBeenCalledTimes(1)
+    sel.clear()
+    expect(onRestored).toHaveBeenCalledTimes(2)
+  })
+
   it('clearで選択を戻して外す', () => {
     const { deps, ev, sel } = setup(['hello world'])
     ev('press', 0, 0)

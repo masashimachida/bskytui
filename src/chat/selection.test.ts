@@ -108,6 +108,18 @@ describe('urlAt', () => {
     expect(urlAt(g, { row: 0, col: 4 })).toBe('https://x.com/a')
   })
 
+  it('枠のない行で、右端の1マス手前で終わるURLは次の行とつなげない(単語の折り返し)', () => {
+    const g = grid(['see https://a.com/x', 'Thanks all'], 20)
+    expect(urlAt(g, { row: 0, col: 6 })).toBe('https://a.com/x')
+    expect(urlAt(g, { row: 1, col: 1 })).toBeUndefined()
+  })
+
+  it('絵文字の直後に続くURLも、先頭の文字から開ける', () => {
+    const g = grid(['👉https://a.com/x'])
+    expect(urlAt(g, { row: 0, col: 2 })).toBe('https://a.com/x')
+    expect(urlAt(g, { row: 0, col: 0 })).toBeUndefined()
+  })
+
   it('http(s)で始まらないものはURLとみなさない', () => {
     expect(urlAt(grid(['example.com/a']), { row: 0, col: 2 })).toBeUndefined()
   })
@@ -125,11 +137,6 @@ describe('linkAt', () => {
     const g = grid(['見てね example.com/abc... です'])
     expect(linkAt(g, { row: 0, col: 2 }, links)).toBeUndefined()
     expect(linkAt(g, { row: 0, col: 27 }, links)).toBeUndefined()
-  })
-
-  it('空白を含むリンクの文字(「こちら のページ」など)も探せる', () => {
-    const g = grid(['詳しくは こちら のページ へ'])
-    expect(linkAt(g, { row: 0, col: 10 }, [{ text: 'こちら のページ', uri: 'https://x.com/' }])).toBe('https://x.com/')
   })
 
   it('折り返されて2行にまたがるリンクも、どちらの行からでも探せる', () => {

@@ -9,6 +9,18 @@ export interface TextLink {
 
 const LINK = 'app.bsky.richtext.facet#link'
 
+const stripHostPrefix = (s: string) => s.replace(/^https?:\/\//, '').replace(/^www\./, '')
+
+// 表示の文字列が、リンク先のドメインで始まっているか。Blueskyは縮めたリンクを必ずドメインから書く。
+// 「a.com」と見せて別のサイトへ飛ばすような偽装のリンクは使わない(画面の文字と行き先が食い違うため)
+function shownMatchesHost(shown: string, uri: string): boolean {
+  const text = stripHostPrefix(shown.toLowerCase())
+  const host = stripHostPrefix(new URL(uri).host.toLowerCase())
+  if (!text.startsWith(host)) return false
+  const rest = text.slice(host.length)
+  return rest === '' || /^[/?#]/.test(rest) || rest.startsWith('...') || rest.startsWith('…')
+}
+
 // facetの位置はUTF-8のバイト単位
 export function extractLinks(text: string, facets: unknown): TextLink[] {
   if (!Array.isArray(facets)) return []
@@ -20,10 +32,12 @@ export function extractLinks(text: string, facets: unknown): TextLink[] {
     const end = facet?.index?.byteEnd
     if (typeof start !== 'number' || typeof end !== 'number' || start < 0 || end > bytes.length || start >= end) continue
     const feature = Array.isArray(facet.features) ? facet.features.find((f: { $type?: unknown }) => f?.$type === LINK) : undefined
-    const uri = feature?.uri
-    if (typeof uri !== 'string' || !isSafeExternalUrl(uri)) continue
+    const raw = feature?.uri
+    if (typeof raw !== 'string' || !isSafeExternalUrl(raw)) continue
+    // 正規化すると、URLに紛れ込ませた制御文字(端末への命令になりうる)はエスケープされる
+    const uri = new URL(raw).href
     const shown = sanitizeText(decoder.decode(bytes.slice(start, end))).trim()
-    if (shown !== '') links.push({ text: shown, uri })
+    if (shown !== '' && shownMatchesHost(shown, uri)) links.push({ text: shown, uri })
   }
   return links
 }
