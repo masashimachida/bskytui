@@ -330,8 +330,8 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
     const parsed = parseInput(text)
     setHistory((h) => pushHistory(h, text))
     // 何か送信したら、この表示の「ここから新着」は読んだものとして消す。
-    // ただし/refreshは新着を見に行く操作なので、それまでの線を残し、取ってきた新着もその下に続ける
-    if (!(parsed.type === 'command' && parsed.name === 'refresh')) setNewMarks((m) => clearMark(m, key))
+    // /refreshも同じく先に消し、取ってきた新着があれば(足した件数として数えられ)その手前に線を引き直す
+    setNewMarks((m) => clearMark(m, key))
     try {
       const result = await execute(parsed, executeContext())
       for (const effect of result.effects) applyEffect(effect)
