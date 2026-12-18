@@ -4,6 +4,7 @@ import { formatPostDate } from '../../api/format.js'
 import { useConfig } from '../../config/ConfigContext.js'
 import { imageLabel } from '../stream-entry.js'
 import { DEFAULT_IMAGE_SIZE, Thumbnails } from './Thumbnails.js'
+import { Avatar } from './Avatar.js'
 import type { ImageSize } from './Thumbnails.js'
 import type { PostSummary } from '../../api/types.js'
 import type { TypableMap } from '../typable-map.js'
@@ -37,6 +38,7 @@ export function StreamPost({
       {repostedByHandle && <Text color={DIM}>↻ @{repostedByHandle} がリポスト</Text>}
       {replyToHandle && <Text color={DIM}>↳ @{replyToHandle} への返信</Text>}
       <Box>
+        <Avatar url={post.author.avatarUrl} show={!!showImages} />
         <Text bold color={isContext ? undefined : 'yellow'} dimColor={isContext}>
           {post.author.displayName ?? post.author.handle}
         </Text>

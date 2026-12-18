@@ -20,13 +20,9 @@ const GAP = 1
 // 画像の下に空ける行。端末によって画像が少し下にはみ出す分を吸収する
 const BOTTOM_MARGIN_ROWS = 1
 
-// 流れの中の画像。確保する高さは画像の縦横比と画面幅だけで決め、画像を出す/出さないで
-// 投稿の高さが変わらないようにする(高さが変わると流れが跳ね、画面に収まる件数の計算もぶれる)。
-export function Thumbnails({ images, show, size }: { images: ImageAttachment[]; show: boolean; size: ImageSize }) {
-  const terminalInfo = useTerminalInfo()
-  const { columns } = useTerminalSize()
-  // 非表示にした瞬間に画像をアンマウントすると、画像部品の直接書き込みの後始末がInkの描画と
-  // 競合して画像が残ることがある。アンマウントだけ1ティック遅らせ、描画サイクルの外で後始末させる。
+// 非表示にした瞬間に画像をアンマウントすると、画像部品の直接書き込みの後始末がInkの描画と
+// 競合して画像が残ることがある。アンマウントだけ1ティック遅らせ、描画サイクルの外で後始末させる。
+export function useDelayedUnmount(show: boolean): boolean {
   const [mounted, setMounted] = useState(show)
   useEffect(() => {
     if (show) {
@@ -36,6 +32,15 @@ export function Thumbnails({ images, show, size }: { images: ImageAttachment[]; 
     const timer = setTimeout(() => setMounted(false), 0)
     return () => clearTimeout(timer)
   }, [show])
+  return mounted
+}
+
+// 流れの中の画像。確保する高さは画像の縦横比と画面幅だけで決め、画像を出す/出さないで
+// 投稿の高さが変わらないようにする(高さが変わると流れが跳ね、画面に収まる件数の計算もぶれる)。
+export function Thumbnails({ images, show, size }: { images: ImageAttachment[]; show: boolean; size: ImageSize }) {
+  const terminalInfo = useTerminalInfo()
+  const { columns } = useTerminalSize()
+  const mounted = useDelayedUnmount(show)
 
   // 枠を画像の縦横比に合わせ、縮めたときの左右の余白(中央寄せ)を出さない。横に並べて画面幅を超えるなら全部そろえて縮める
   const layout = thumbLayout(
