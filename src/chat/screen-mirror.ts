@@ -1,0 +1,122 @@
+import xterm from '@xterm/headless'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
+import type { Cell, Grid, Span } from './selection.js'
+
+// Inkは描いた画面の中身を外へ出さないので、端末へ書き出したものを画面外の仮想端末(xterm)にも流し、
+// 「いま画面のどのマスに何が出ているか」をそこから読む。マウスでの選択・リンクのクリックに使う。
+// 自前の上書き(選択の反転表示)は仮想端末に流さないので、仮想端末はInkが描いたままの画面を保つ。
+
+type BufferCell = NonNullable<ReturnType<NonNullable<ReturnType<xterm.Terminal['buffer']['active']['getLine']>>['getCell']>>
+
+export class ScreenMirror implements Grid {
+  private term: xterm.Terminal
+  private pending = 0
+  private idleWaiters: (() => void)[] = []
+
+  constructor(cols: number, rows: number) {
+    // 実際の端末ではOSの端末ドライバが \n を \r\n に変えて届けるので、仮想端末でも同じ扱いにする(convertEol)
+    this.term = new xterm.Terminal({ cols, rows, scrollback: 0, allowProposedApi: true, convertEol: true })
+    this.term.loadAddon(new Unicode11Addon() as never)
+    // 絵文字を2マスとして数える(Inkのstring-widthに合わせる)
+    this.term.unicode.activeVersion = '11'
+  }
+
+  get rows(): number {
+    return this.term.rows
+  }
+
+  get cols(): number {
+    return this.term.cols
+  }
+
+  write(data: string | Uint8Array): void {
+    this.pending++
+    this.term.write(data, () => {
+      this.pending--
+      if (this.pending === 0) for (const resolve of this.idleWaiters.splice(0)) resolve()
+    })
+  }
+
+  // 書き込んだものを仮想端末が読み終えたら解決する
+  whenIdle(): Promise<void> {
+    if (this.pending === 0) return Promise.resolve()
+    return new Promise((resolve) => this.idleWaiters.push(resolve))
+  }
+
+  resize(cols: number, rows: number): void {
+    this.term.resize(cols, rows)
+  }
+
+  private bufferCell(row: number, col: number): BufferCell | undefined {
+    const buffer = this.term.buffer.active
+    return buffer.getLine(buffer.baseY + row)?.getCell(col)
+  }
+
+  cell(row: number, col: number): Cell | undefined {
+    const c = this.bufferCell(row, col)
+    return c && { chars: c.getChars(), width: c.getWidth() }
+  }
+
+  // 範囲のマスを、元の色・装飾のまま(highlightなら反転させて)描き直すエスケープシーケンス
+  paint(spans: Span[], highlight: boolean): string {
+    let out = ''
+    for (const span of spans) {
+      let col = span.from
+      if (col > 0 && this.cell(span.row, col)?.width === 0) col--
+      out += `\x1b[${span.row + 1};${col + 1}H`
+      for (; col <= span.to && col < this.cols; col++) {
+        const c = this.bufferCell(span.row, col)
+        if (!c) break
+        if (c.getWidth() === 0) continue
+        out += sgr(c, highlight) + (c.getChars() || ' ')
+      }
+    }
+    return out === '' ? '' : `\x1b7${out}\x1b[0m\x1b8`
+  }
+}
+
+function color(mode: 'fg' | 'bg', c: BufferCell): string {
+  const isDefault = mode === 'fg' ? c.isFgDefault() : c.isBgDefault()
+  const isPalette = mode === 'fg' ? c.isFgPalette() : c.isBgPalette()
+  const value = mode === 'fg' ? c.getFgColor() : c.getBgColor()
+  const base = mode === 'fg' ? 30 : 40
+  if (isDefault) return String(base + 9)
+  if (isPalette) {
+    if (value < 8) return String(base + value)
+    if (value < 16) return String(base + 60 + value - 8)
+    return `${base + 8};5;${value}`
+  }
+  return `${base + 8};2;${(value >> 16) & 255};${(value >> 8) & 255};${value & 255}`
+}
+
+function sgr(c: BufferCell, highlight: boolean): string {
+  const codes = ['0', color('fg', c), color('bg', c)]
+  if (c.isBold()) codes.push('1')
+  if (c.isDim()) codes.push('2')
+  if (c.isItalic()) codes.push('3')
+  if (c.isUnderline()) codes.push('4')
+  if (c.isStrikethrough()) codes.push('9')
+  if (!!c.isInverse() !== highlight) codes.push('7')
+  return `\x1b[${codes.join(';')}m`
+}
+
+let active: { mirror: ScreenMirror; rawWrite: (data: string) => void; onWrite: Set<() => void> } | undefined
+
+// stdoutへの書き出しを仮想端末にも流す。マウスを使う設定のときだけ、Inkのrender()より前に呼ぶ
+export function attachScreenMirror(stdout: NodeJS.WriteStream): void {
+  const mirror = new ScreenMirror(stdout.columns || 80, stdout.rows || 24)
+  const original = stdout.write.bind(stdout) as (...args: unknown[]) => boolean
+  const onWrite = new Set<() => void>()
+  stdout.write = ((chunk: unknown, ...rest: unknown[]) => {
+    if (typeof chunk === 'string' || chunk instanceof Uint8Array) mirror.write(chunk)
+    for (const listener of onWrite) listener()
+    return original(chunk, ...rest)
+  }) as typeof stdout.write
+  stdout.on('resize', () => mirror.resize(stdout.columns || 80, stdout.rows || 24))
+  active = { mirror, rawWrite: (data) => void original(data), onWrite }
+}
+
+// マウスを使わない設定なら undefined
+export function screenMirror(): typeof active {
+  return active
+}

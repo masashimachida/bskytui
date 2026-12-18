@@ -1,20 +1,45 @@
-// behavior.mouseScroll: true のときだけ使うマウスレポーティング(X11ボタン報告 + SGR拡張形式)。
-// 有効にすると多くの端末で通常のドラッグ選択ができなくなるため、既定では使わない。
-export const ENABLE_MOUSE = '\x1b[?1000h\x1b[?1006h'
-export const DISABLE_MOUSE = '\x1b[?1000l\x1b[?1006l'
+// behavior.mouseScroll: true のときだけ使うマウスレポーティング(ボタン押下中の移動も報告する1002 + SGR拡張形式)。
+// 有効にすると端末の通常のドラッグ選択・リンクのクリックが効かなくなるため、選択とリンクはアプリ側で扱う(mouse-selection.ts)。
+export const ENABLE_MOUSE = '\x1b[?1002h\x1b[?1006h'
+export const DISABLE_MOUSE = '\x1b[?1002l\x1b[?1006l'
 
 // SGR形式: ESC [ < b ; x ; y (M|m)。InkのuseInputにはESCが剥がされて届くことがあるため両方受理する。
-const SGR_MOUSE = /\x1b?\[<(\d+);\d+;\d+[Mm]/g
-const WHEEL_UP = 64
-const WHEEL_DOWN = 65
+const SGR_MOUSE = /\x1b?\[<(\d+);(\d+);(\d+)([Mm])/g
+const WHEEL = 64
+const MOTION = 32
+// Shift=4 Alt=8 Ctrl=16
+const MODIFIERS = 4 | 8 | 16
 
-export function extractWheelEvents(input: string): { wheel: ('up' | 'down')[]; rest: string } {
-  const wheel: ('up' | 'down')[] = []
-  const rest = input.replace(SGR_MOUSE, (_m, button: string) => {
-    const b = Number(button)
-    if (b === WHEEL_UP) wheel.push('up')
-    else if (b === WHEEL_DOWN) wheel.push('down')
+export type MouseEventType = 'press' | 'drag' | 'release' | 'wheel-up' | 'wheel-down'
+
+// row・colは画面の左上を0とする
+export interface MouseEvent {
+  type: MouseEventType
+  button: number
+  row: number
+  col: number
+}
+
+export function parseMouseEvents(input: string): { events: MouseEvent[]; rest: string } {
+  const events: MouseEvent[] = []
+  const rest = input.replace(SGR_MOUSE, (_m, code: string, x: string, y: string, final: string) => {
+    const b = Number(code) & ~MODIFIERS
+    const row = Number(y) - 1
+    const col = Number(x) - 1
+    if (b & WHEEL) {
+      events.push({ type: (b & 1) === 0 ? 'wheel-up' : 'wheel-down', button: b, row, col })
+      return ''
+    }
+    const button = b & 3
+    const type: MouseEventType = final === 'm' ? 'release' : b & MOTION ? 'drag' : 'press'
+    events.push({ type, button, row, col })
     return ''
   })
+  return { events, rest }
+}
+
+export function extractWheelEvents(input: string): { wheel: ('up' | 'down')[]; rest: string } {
+  const { events, rest } = parseMouseEvents(input)
+  const wheel = events.flatMap((e) => (e.type === 'wheel-up' ? ['up' as const] : e.type === 'wheel-down' ? ['down' as const] : []))
   return { wheel, rest }
 }

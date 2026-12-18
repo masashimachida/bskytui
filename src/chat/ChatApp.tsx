@@ -9,7 +9,11 @@ import { useTerminalSize } from '../navigation/useTerminalSize.js'
 import { ChatInput } from './components/ChatInput.js'
 import { StreamView } from './components/StreamView.js'
 import { deleteById, execute } from './execute.js'
-import { extractWheelEvents } from './mouse.js'
+import { parseMouseEvents } from './mouse.js'
+import { MouseSelection } from './mouse-selection.js'
+import { screenMirror } from './screen-mirror.js'
+import { copyToClipboard } from './clipboard.js'
+import { isSafeExternalUrl } from '../api/sanitize.js'
 import { parseInput } from './parse-input.js'
 import { isAtTop, pageStep } from './scroll-state.js'
 import { currentScroll, currentView, initialNavState, navReducer } from './nav-state.js'
@@ -124,6 +128,32 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
   const tlFetch = useCallback((cursor?: string) => fetchTimeline(client, cursor), [client])
   const tl = useTimelineSource(tlFetch, { poll: true, dedupeThreads: true, onAppended: appendedFor('timeline') })
   const notif = useNotificationsSource(client, { onAppended: appendedFor('notifications') })
+
+  // マウスでの選択・コピーとリンクのクリック(マウスを使う設定のときだけ)
+  const selection = useMemo(() => {
+    const mirror = screenMirror()
+    if (!mirror) return null
+    return new MouseSelection(mirror.mirror, {
+      write: mirror.rawWrite,
+      copy: (text) => copyToClipboard(text, mirror.rawWrite),
+      openUrl: (url) => {
+        if (!isSafeExternalUrl(url)) return
+        open(url).catch(() => {})
+        setStatus({ text: `リンクを開きました: ${url}`, error: false })
+      },
+      onCopied: () => setStatus({ text: 'コピーしました', error: false }),
+      onCopyFailed: () => setStatus({ text: 'コピーに失敗しました', error: true }),
+    })
+  }, [])
+  useEffect(() => {
+    const mirror = screenMirror()
+    if (!mirror || !selection) return
+    const listener = () => selection.screenWritten()
+    mirror.onWrite.add(listener)
+    return () => {
+      mirror.onWrite.delete(listener)
+    }
+  }, [selection])
 
   // 「投稿しました」などの一時的なメッセージは、しばらくしたら消す。
   // 新しいメッセージが出たら、そこから数え直す
@@ -327,9 +357,17 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
       if (k.pageUp) up(step)
       if (k.pageDown) down(step)
       if (config.behavior.mouseScroll) {
-        for (const w of extractWheelEvents(input).wheel) {
-          if (w === 'up') up(WHEEL_STEP)
-          else down(WHEEL_STEP)
+        const { events, rest } = parseMouseEvents(input)
+        // マウス以外の入力(キー)が来たら選択を外す
+        if (events.length === 0 || rest !== '') selection?.clear()
+        for (const e of events) {
+          if (e.type === 'wheel-up' || e.type === 'wheel-down') {
+            selection?.clear()
+            if (e.type === 'wheel-up') up(WHEEL_STEP)
+            else down(WHEEL_STEP)
+          } else {
+            selection?.handle(e)
+          }
         }
       }
     },

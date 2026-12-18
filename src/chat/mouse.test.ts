@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DISABLE_MOUSE, ENABLE_MOUSE, extractWheelEvents } from './mouse.js'
+import { DISABLE_MOUSE, ENABLE_MOUSE, extractWheelEvents, parseMouseEvents } from './mouse.js'
 
 describe('extractWheelEvents', () => {
   it('ESC付きのSGRホイール上を抜き出す', () => {
@@ -18,8 +18,37 @@ describe('extractWheelEvents', () => {
     expect(extractWheelEvents('abc')).toEqual({ wheel: [], rest: 'abc' })
   })
 
-  it('有効化・無効化シーケンス', () => {
-    expect(ENABLE_MOUSE).toBe('\x1b[?1000h\x1b[?1006h')
-    expect(DISABLE_MOUSE).toBe('\x1b[?1000l\x1b[?1006l')
+  it('有効化・無効化シーケンス(ドラッグ中の移動も受け取る1002)', () => {
+    expect(ENABLE_MOUSE).toBe('\x1b[?1002h\x1b[?1006h')
+    expect(DISABLE_MOUSE).toBe('\x1b[?1002l\x1b[?1006l')
+  })
+})
+
+describe('parseMouseEvents', () => {
+  it('左ボタンの押下・ドラッグ・離すを、0始まりの行・列で返す', () => {
+    expect(parseMouseEvents('\x1b[<0;3;4M[<32;5;4M[<0;6;4m')).toEqual({
+      events: [
+        { type: 'press', button: 0, row: 3, col: 2 },
+        { type: 'drag', button: 0, row: 3, col: 4 },
+        { type: 'release', button: 0, row: 3, col: 5 },
+      ],
+      rest: '',
+    })
+  })
+
+  it('ホイールは上下を区別する', () => {
+    expect(parseMouseEvents('[<64;1;1M[<65;1;1M').events.map((e) => e.type)).toEqual(['wheel-up', 'wheel-down'])
+  })
+
+  it('修飾キー(Shift=4 Alt=8 Ctrl=16)を外してボタンを判定する', () => {
+    expect(parseMouseEvents('[<16;2;2M').events).toEqual([{ type: 'press', button: 0, row: 1, col: 1 }])
+  })
+
+  it('右・中ボタンもボタン番号つきで返す', () => {
+    expect(parseMouseEvents('[<2;1;1M').events).toEqual([{ type: 'press', button: 2, row: 0, col: 0 }])
+  })
+
+  it('マウス以外の文字は残す', () => {
+    expect(parseMouseEvents('a[<0;1;1Mb')).toEqual({ events: [{ type: 'press', button: 0, row: 0, col: 0 }], rest: 'ab' })
   })
 })
