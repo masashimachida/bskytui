@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Text, useApp, useInput } from 'ink'
 import open from 'open'
 import { fetchFeed, fetchPosts, fetchProfile, fetchTimeline, fetchUnreadCount } from '../api/client.js'
@@ -32,7 +32,9 @@ import type { ExecuteContext, ExecuteEffect } from './execute.js'
 import type { StreamSource } from './sources/types.js'
 import { unreadNotice } from './unread-notice.js'
 import { statusClearDelay } from './status-timeout.js'
-import { visiblePostUris } from './stream-entry.js'
+import { entryLinks, visiblePostUris } from './stream-entry.js'
+import type { StreamEntry } from './stream-entry.js'
+import { linkAt } from './selection.js'
 import type { TypableMap } from './typable-map.js'
 
 const UNREAD_POLL_INTERVAL_MS = 60000
@@ -129,7 +131,9 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
   const tl = useTimelineSource(tlFetch, { poll: true, dedupeThreads: true, onAppended: appendedFor('timeline') })
   const notif = useNotificationsSource(client, { onAppended: appendedFor('notifications') })
 
-  // マウスでの選択・コピーとリンクのクリック(マウスを使う設定のときだけ)
+  // マウスでの選択・コピーとリンクのクリック(マウスを使う設定のときだけ)。
+  // 本文のリンクは、いま表示している流れの投稿から引く
+  const entriesRef = useRef<StreamEntry[]>([])
   const selection = useMemo(() => {
     const mirror = screenMirror()
     if (!mirror) return null
@@ -141,6 +145,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
         open(url).catch(() => {})
         setStatus({ text: `リンクを開きました: ${url}`, error: false })
       },
+      linkAt: (grid, pos) => linkAt(grid, pos, entryLinks(entriesRef.current)),
       onCopied: () => setStatus({ text: 'コピーしました', error: false }),
       onCopyFailed: () => setStatus({ text: 'コピーに失敗しました', error: true }),
     })
@@ -192,6 +197,7 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
     view.name === 'timeline' ? { source: tl } : view.name === 'notifications' ? { source: notif } : paneSource
   const sourceEntries = active?.source.entries ?? []
   const entries = sourceEntries
+  entriesRef.current = entries
 
   const newBelowRows = scroll.unseenBelow > 0 ? 1 : 0
   // Escで消した読み込みエラーは、エラーがいったん解消するまで出さない

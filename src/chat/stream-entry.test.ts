@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imageLabel, visiblePostUris } from './stream-entry.js'
+import { entryLinks, imageLabel, visiblePostUris } from './stream-entry.js'
 import type { StreamEntry } from './stream-entry.js'
 import type { PostSummary } from '../api/types.js'
 
@@ -49,5 +49,27 @@ describe('visiblePostUris', () => {
 
   it('通知は対象の投稿を返し、投稿のない通知(フォロー等)は飛ばす。同じ投稿は1回だけ', () => {
     expect(visiblePostUris([notifEntry('x'), notifEntry(undefined), notifEntry('x'), postEntry('y')], 0, 4)).toEqual(['x', 'y'])
+  })
+})
+
+describe('entryLinks', () => {
+  it('投稿・引用元・通知の対象投稿の本文リンクを集める', () => {
+    const a = { text: 'a.com/x...', uri: 'https://a.com/xyz' }
+    const b = { text: 'b.com', uri: 'https://b.com/' }
+    const c = { text: 'c.com', uri: 'https://c.com/' }
+    const entries: StreamEntry[] = [
+      {
+        kind: 'post',
+        key: 'p',
+        item: {
+          post: { ...base, links: [a], quotedPost: { status: 'available', author: base.author, text: '', createdAt: base.createdAt, links: [b] } },
+          sliceKey: 'p',
+          rootUri: 'p',
+        },
+      },
+      { kind: 'notification', key: 'n', item: { subjectPost: { ...base, links: [c] } } as never },
+      { kind: 'info', key: 'i', lines: [] },
+    ]
+    expect(entryLinks(entries)).toEqual([a, b, c])
   })
 })

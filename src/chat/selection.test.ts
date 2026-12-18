@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import stringWidth from 'string-width'
-import { clickCount, lineRange, rowSpans, selectedText, snapToCell, urlAt, wordRange } from './selection.js'
+import { clickCount, lineRange, linkAt, rowSpans, selectedText, snapToCell, urlAt, wordRange } from './selection.js'
 import type { Grid } from './selection.js'
 
 // 文字列の配列から、端末のマス目と同じ並び(全角は2マス目が幅0の空セル)を作る
@@ -110,6 +110,43 @@ describe('urlAt', () => {
 
   it('http(s)で始まらないものはURLとみなさない', () => {
     expect(urlAt(grid(['example.com/a']), { row: 0, col: 2 })).toBeUndefined()
+  })
+})
+
+describe('linkAt', () => {
+  const links = [{ text: 'example.com/abc...', uri: 'https://example.com/abcdef' }]
+
+  it('本文中の縮められたリンクの文字をクリックしたら、本当のURLを返す', () => {
+    const g = grid(['見てね example.com/abc... です'])
+    expect(linkAt(g, { row: 0, col: 10 }, links)).toBe('https://example.com/abcdef')
+  })
+
+  it('リンクの文字の外ならなし', () => {
+    const g = grid(['見てね example.com/abc... です'])
+    expect(linkAt(g, { row: 0, col: 2 }, links)).toBeUndefined()
+    expect(linkAt(g, { row: 0, col: 27 }, links)).toBeUndefined()
+  })
+
+  it('空白を含むリンクの文字(「こちら のページ」など)も探せる', () => {
+    const g = grid(['詳しくは こちら のページ へ'])
+    expect(linkAt(g, { row: 0, col: 10 }, [{ text: 'こちら のページ', uri: 'https://x.com/' }])).toBe('https://x.com/')
+  })
+
+  it('折り返されて2行にまたがるリンクも、どちらの行からでも探せる', () => {
+    const g = grid(['とても長い文章の中の example.c', 'om/abc... です'], 30)
+    expect(linkAt(g, { row: 0, col: 24 }, links)).toBe('https://example.com/abcdef')
+    expect(linkAt(g, { row: 1, col: 2 }, links)).toBe('https://example.com/abcdef')
+  })
+
+  it('引用の枠の中でも探せる', () => {
+    const g = grid(['╭────────────────────────────╮', '│ 見て example.com/abc...    │', '╰────────────────────────────╯'], 30)
+    expect(linkAt(g, { row: 1, col: 10 }, links)).toBe('https://example.com/abcdef')
+  })
+
+  it('同じ場所に重なる候補があれば、長いほうを選ぶ', () => {
+    const g = grid(['go example.com/abc... now'])
+    const both = [{ text: 'example.com', uri: 'https://short/' }, ...links]
+    expect(linkAt(g, { row: 0, col: 5 }, both)).toBe('https://example.com/abcdef')
   })
 })
 

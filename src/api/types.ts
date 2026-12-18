@@ -1,3 +1,5 @@
+import type { TextLink } from './facets.js'
+
 export interface Author {
   did: string
   handle: string
@@ -13,7 +15,14 @@ export interface ImageAttachment {
 }
 
 export type QuotedPost =
-  | { status: 'available'; author: Author; text: string; createdAt: string }
+  | {
+      status: 'available'
+      author: Author
+      text: string
+      createdAt: string
+      // 本文中のリンク(画面の文字とリンク先の組)
+      links?: TextLink[]
+    }
   | { status: 'not-found' }
   | { status: 'blocked' }
   | { status: 'detached' }
@@ -29,6 +38,8 @@ export interface PostSummary {
   cid: string
   author: Author
   text: string
+  // 本文中のリンク(画面の文字とリンク先の組)。マウスでクリックしたときに開く
+  links?: TextLink[]
   createdAt: string
   images: ImageAttachment[]
   hasVideo: boolean

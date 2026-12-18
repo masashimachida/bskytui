@@ -16,6 +16,8 @@ export interface SelectionDeps {
   write: (data: string) => void
   copy: (text: string) => Promise<void>
   openUrl: (url: string) => void
+  // 本文中の縮められたリンクなど、画面の文字だけでは分からないリンク先を引く(なければ画面のURLの文字を使う)
+  linkAt?: (grid: Grid, pos: Pos) => string | undefined
   onCopied: (text: string) => void
   onCopyFailed: () => void
   now?: () => number
@@ -119,7 +121,7 @@ export class MouseSelection {
       this.copySelection()
       return
     }
-    const url = urlAt(this.screen, pos)
+    const url = this.deps.linkAt?.(this.screen, pos) ?? urlAt(this.screen, pos)
     if (url) {
       const setTimer = this.deps.setTimer ?? setTimeout
       this.openTimer = setTimer(() => {

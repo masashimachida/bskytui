@@ -182,6 +182,50 @@ export function urlAt(grid: Grid, pos: Pos): string | undefined {
   return undefined
 }
 
+// 行の中身(枠線と余白を除いた部分)の最後の列
+function rowEnd(grid: Grid, row: number): number | undefined {
+  for (let col = grid.cols - 1; col >= 0; col--) if (!isSeparator(grid.cell(row, col))) return col
+  return undefined
+}
+
+// クリックした行の前後この行数までを、折り返し前の1つの文としてつなげて探す
+const LINK_CONTEXT_ROWS = 3
+
+// 本文中のリンク(Blueskyは長いURLを「example.com/abc...」のように縮めて本文に入れ、本当のURLはfacetに持つ)。
+// クリックした位置が、画面に出ている投稿のリンクの文字に当たっていれば、そのリンク先を返す
+export function linkAt(grid: Grid, pos: Pos, links: { text: string; uri: string }[]): string | undefined {
+  const p = snapToCell(grid, pos)
+  if (links.length === 0 || isSeparator(grid.cell(p.row, p.col))) return undefined
+
+  // 前後の行の中身を、行の区切りなしでつなげる(Inkの折り返しは区切りに文字を足さない)
+  let text = ''
+  let clicked = -1
+  for (let row = Math.max(0, p.row - LINK_CONTEXT_ROWS); row <= Math.min(grid.rows - 1, p.row + LINK_CONTEXT_ROWS); row++) {
+    const start = rowStart(grid, row)
+    const end = rowEnd(grid, row)
+    if (start === undefined || end === undefined) continue
+    for (let col = start; col <= end; col++) {
+      const cell = grid.cell(row, col)
+      if (!cell || cell.width === 0) continue
+      if (row === p.row && col === p.col) clicked = text.length
+      text += cell.chars === '' ? ' ' : cell.chars
+    }
+  }
+  if (clicked < 0) return undefined
+
+  let best: { text: string; uri: string } | undefined
+  for (const link of links) {
+    if (best && link.text.length <= best.text.length) continue
+    for (let i = text.indexOf(link.text); i !== -1; i = text.indexOf(link.text, i + 1)) {
+      if (clicked >= i && clicked < i + link.text.length) {
+        best = link
+        break
+      }
+    }
+  }
+  return best?.uri
+}
+
 // 同じ場所をこの時間内に続けて押したら、ダブル・トリプルクリックとみなす
 const MULTI_CLICK_MS = 500
 

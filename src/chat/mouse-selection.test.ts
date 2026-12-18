@@ -102,6 +102,18 @@ describe('MouseSelection', () => {
     expect(deps.openUrl).not.toHaveBeenCalled()
   })
 
+  it('画面の文字から引けるリンク先(本文の縮められたリンク)があれば、それを開く', () => {
+    const { sel, deps, runTimers } = setup(['see x.com/ab... now'])
+    const linked = new MouseSelection((sel as unknown as { screen: SelectionScreen }).screen, {
+      ...deps,
+      linkAt: (_g, pos) => (pos.col >= 4 && pos.col <= 13 ? 'https://x.com/abcdef' : undefined),
+    })
+    linked.handle({ type: 'press', button: 0, row: 0, col: 6 })
+    linked.handle({ type: 'release', button: 0, row: 0, col: 6 })
+    runTimers()
+    expect(deps.openUrl).toHaveBeenCalledWith('https://x.com/abcdef')
+  })
+
   it('URL以外のクリックは何もしない', () => {
     const { deps, ev, runTimers } = setup(['plain text'])
     ev('press', 0, 2)
