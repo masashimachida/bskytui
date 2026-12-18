@@ -27,6 +27,7 @@ import type { Author, ImageAttachment, ProfileSummary } from '../api/types.js'
 import type { ExecuteContext, ExecuteEffect } from './execute.js'
 import type { StreamSource } from './sources/types.js'
 import { unreadNotice } from './unread-notice.js'
+import { statusClearDelay } from './status-timeout.js'
 import { visiblePostUris } from './stream-entry.js'
 import type { TypableMap } from './typable-map.js'
 
@@ -123,6 +124,15 @@ export function ChatApp({ client, onLogout }: { client: AtpClient; onLogout: () 
   const tlFetch = useCallback((cursor?: string) => fetchTimeline(client, cursor), [client])
   const tl = useTimelineSource(tlFetch, { poll: true, dedupeThreads: true, onAppended: appendedFor('timeline') })
   const notif = useNotificationsSource(client, { onAppended: appendedFor('notifications') })
+
+  // 「投稿しました」などの一時的なメッセージは、しばらくしたら消す。
+  // 新しいメッセージが出たら、そこから数え直す
+  useEffect(() => {
+    const delay = statusClearDelay(status)
+    if (delay === undefined) return
+    const timer = setTimeout(() => setStatus(null), delay)
+    return () => clearTimeout(timer)
+  }, [status])
 
   useEffect(() => {
     if (!client.did) return
