@@ -1,3 +1,5 @@
+import type { TextLink } from './facets.js'
+
 export interface Author {
   did: string
   handle: string
@@ -18,6 +20,8 @@ export type QuotedPost =
       author: Author
       text: string
       createdAt: string
+      // 本文中のリンク(画面の文字とリンク先の組)
+      links?: TextLink[]
       // 引用元に付いているリンクカード
       linkCard?: LinkCard
       // 引用元に付いている画像・動画・引用の印(例: "[画像2枚]" "[動画] [引用]")
@@ -38,6 +42,8 @@ export interface PostSummary {
   cid: string
   author: Author
   text: string
+  // 本文中のリンク(画面の文字とリンク先の組)。マウスでクリックしたときに開く
+  links?: TextLink[]
   createdAt: string
   images: ImageAttachment[]
   hasVideo: boolean

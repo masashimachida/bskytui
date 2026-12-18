@@ -1,4 +1,6 @@
 import { sanitizeText } from './sanitize.js'
+import { extractLinks } from './facets.js'
+import type { TextLink } from './facets.js'
 import type { Author, ImageAttachment, LinkCard, NotificationItem, PostSummary, QuotedPost, TimelineItem } from './types.js'
 
 interface RawAuthor {
@@ -17,6 +19,7 @@ interface RawStrongRef {
 
 interface RawPostRecord {
   text: string
+  facets?: unknown
   createdAt: string
   reply?: { root: RawStrongRef; parent: RawStrongRef }
 }
@@ -38,7 +41,7 @@ interface RawExternalEmbed {
 interface RawViewRecord {
   $type: 'app.bsky.embed.record#viewRecord'
   author: RawAuthor
-  value: { text: string; createdAt: string }
+  value: { text: string; facets?: unknown; createdAt: string }
   // 引用元に付いているもの(リンクカード・画像・動画・さらに引用)
   embeds?: RawEmbed[]
 }
@@ -69,6 +72,12 @@ function isViewRecord(v: RawEmbedRecordResult): v is RawViewRecord {
   return v.$type === 'app.bsky.embed.record#viewRecord'
 }
 
+// リンクがあるときだけlinksを付ける
+function withLinks(text: string, facets: unknown): { links?: TextLink[] } {
+  const links = extractLinks(text, facets)
+  return links.length > 0 ? { links } : {}
+}
+
 function extractQuotedPost(embed: RawEmbed): QuotedPost | undefined {
   const recordResult =
     embed?.$type === 'app.bsky.embed.record#view'
@@ -85,6 +94,7 @@ function extractQuotedPost(embed: RawEmbed): QuotedPost | undefined {
       status: 'available',
       author: toAuthor(recordResult.author),
       text: sanitizeText(recordResult.value.text),
+      ...withLinks(recordResult.value.text, recordResult.value.facets),
       createdAt: recordResult.value.createdAt,
       ...(linkCard && { linkCard }),
       ...(mediaLabel && { mediaLabel }),
@@ -280,6 +290,7 @@ export function toPostSummary(post: RawPostView): PostSummary {
     cid: post.cid,
     author: toAuthor(post.author),
     text: sanitizeText(post.record.text),
+    ...withLinks(post.record.text, post.record.facets),
     createdAt: post.record.createdAt,
     images,
     hasVideo: isVideoEmbed(post.embed),

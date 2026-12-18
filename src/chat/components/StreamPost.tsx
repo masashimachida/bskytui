@@ -5,6 +5,7 @@ import { useConfig } from '../../config/ConfigContext.js'
 import { imageLabel } from '../stream-entry.js'
 import { DEFAULT_IMAGE_SIZE, Thumbnails } from './Thumbnails.js'
 import { Avatar } from './Avatar.js'
+import { LINK_COLOR, LinkedText } from './LinkedText.js'
 import type { ImageSize } from './Thumbnails.js'
 import type { PostSummary } from '../../api/types.js'
 import type { TypableMap } from '../typable-map.js'
@@ -50,7 +51,7 @@ export function StreamPost({
         <Text color={DIM}> ↩{post.replyCount}</Text>
       </Box>
       <Box flexDirection="column">
-        {post.text !== '' && <Text dimColor={isContext}>{post.text}</Text>}
+        {post.text !== '' && <LinkedText text={post.text} links={post.links} dimColor={isContext} />}
         {config.display.inlineImages && post.images.length > 0 ? (
           <Thumbnails images={post.images} show={!!showImages} size={imageSize} />
         ) : (
@@ -63,13 +64,13 @@ export function StreamPost({
               <Text color={DIM}> @{post.quotedPost.author.handle}</Text>
               <Text color={DIM}> · {formatPostDate(post.quotedPost.createdAt, config.display.dateFormat)}</Text>
             </Box>
-            {post.quotedPost.text !== '' && <Text>{post.quotedPost.text}</Text>}
+            {post.quotedPost.text !== '' && <LinkedText text={post.quotedPost.text} links={post.quotedPost.links} />}
             {post.quotedPost.mediaLabel && <Text color={DIM}>{post.quotedPost.mediaLabel}</Text>}
             {post.quotedPost.linkCard && (
               <>
                 <Text bold>{post.quotedPost.linkCard.title}</Text>
                 {post.quotedPost.linkCard.description && <Text color={DIM}>{post.quotedPost.linkCard.description}</Text>}
-                <Text color="cyan">{post.quotedPost.linkCard.uri}</Text>
+                <Text color={LINK_COLOR}>{post.quotedPost.linkCard.uri}</Text>
               </>
             )}
           </Box>
@@ -81,7 +82,7 @@ export function StreamPost({
           <Box borderStyle="round" borderColor={DIM} paddingX={1} flexDirection="column">
             <Text bold>{post.linkCard.title}</Text>
             {post.linkCard.description && <Text color={DIM}>{post.linkCard.description}</Text>}
-            <Text color="cyan">{post.linkCard.uri}</Text>
+            <Text color={LINK_COLOR}>{post.linkCard.uri}</Text>
           </Box>
         )}
       </Box>
