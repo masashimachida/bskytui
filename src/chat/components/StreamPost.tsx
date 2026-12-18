@@ -61,7 +61,15 @@ export function StreamPost({
               <Text color={DIM}> @{post.quotedPost.author.handle}</Text>
               <Text color={DIM}> · {formatPostDate(post.quotedPost.createdAt, config.display.dateFormat)}</Text>
             </Box>
-            <Text>{post.quotedPost.text}</Text>
+            {post.quotedPost.text !== '' && <Text>{post.quotedPost.text}</Text>}
+            {post.quotedPost.mediaLabel && <Text color={DIM}>{post.quotedPost.mediaLabel}</Text>}
+            {post.quotedPost.linkCard && (
+              <>
+                <Text bold>{post.quotedPost.linkCard.title}</Text>
+                {post.quotedPost.linkCard.description && <Text color={DIM}>{post.quotedPost.linkCard.description}</Text>}
+                <Text color="cyan">{post.quotedPost.linkCard.uri}</Text>
+              </>
+            )}
           </Box>
         )}
         {post.quotedPost?.status === 'not-found' && <Text color={DIM}>(引用元の投稿は削除されています)</Text>}

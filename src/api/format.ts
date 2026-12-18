@@ -39,6 +39,8 @@ interface RawViewRecord {
   $type: 'app.bsky.embed.record#viewRecord'
   author: RawAuthor
   value: { text: string; createdAt: string }
+  // 引用元に付いているもの(リンクカード・画像・動画・さらに引用)
+  embeds?: RawEmbed[]
 }
 
 type RawEmbedRecordResult = RawViewRecord | { $type?: string }
@@ -76,17 +78,40 @@ function extractQuotedPost(embed: RawEmbed): QuotedPost | undefined {
         : undefined
   if (!recordResult) return undefined
   if (isViewRecord(recordResult)) {
+    const inner = recordResult.embeds?.[0]
+    const linkCard = extractExternalEmbed(inner)
+    const mediaLabel = quotedMediaLabel(inner)
     return {
       status: 'available',
       author: toAuthor(recordResult.author),
       text: sanitizeText(recordResult.value.text),
       createdAt: recordResult.value.createdAt,
+      ...(linkCard && { linkCard }),
+      ...(mediaLabel && { mediaLabel }),
     }
   }
   if (recordResult.$type === 'app.bsky.embed.record#viewNotFound') return { status: 'not-found' }
   if (recordResult.$type === 'app.bsky.embed.record#viewBlocked') return { status: 'blocked' }
   if (recordResult.$type === 'app.bsky.embed.record#viewDetached') return { status: 'detached' }
   return undefined
+}
+
+function isVideoEmbed(embed: RawEmbed): boolean {
+  return (
+    embed?.$type === 'app.bsky.embed.video#view' ||
+    (embed?.$type === 'app.bsky.embed.recordWithMedia#view' &&
+      (embed as RawRecordWithMediaEmbed).media?.$type === 'app.bsky.embed.video#view')
+  )
+}
+
+// 引用元に付いている画像・動画・引用を、中身の代わりに印で示す
+function quotedMediaLabel(embed: RawEmbed): string | undefined {
+  const labels: string[] = []
+  const images = extractImagesEmbed(embed)
+  if (images) labels.push(`[画像${images.images.length}枚]`)
+  if (isVideoEmbed(embed)) labels.push('[動画]')
+  if (embed?.$type === 'app.bsky.embed.record#view' || embed?.$type === 'app.bsky.embed.recordWithMedia#view') labels.push('[引用]')
+  return labels.length > 0 ? labels.join(' ') : undefined
 }
 
 function extractImagesEmbed(embed: RawEmbed): RawImagesEmbed | undefined {
@@ -257,7 +282,7 @@ export function toPostSummary(post: RawPostView): PostSummary {
     text: sanitizeText(post.record.text),
     createdAt: post.record.createdAt,
     images,
-    hasVideo: post.embed?.$type === 'app.bsky.embed.video#view',
+    hasVideo: isVideoEmbed(post.embed),
     replyCount: post.replyCount ?? 0,
     repostCount: post.repostCount ?? 0,
     likeCount: post.likeCount ?? 0,

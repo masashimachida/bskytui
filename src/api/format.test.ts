@@ -138,6 +138,18 @@ describe('toPostSummary', () => {
     expect(toPostSummary(video).hasVideo).toBe(true)
   })
 
+  it('動画に引用を付けた投稿(recordWithMedia)もhasVideo=trueになる', () => {
+    const videoWithQuote = {
+      ...rawPostView,
+      embed: {
+        $type: 'app.bsky.embed.recordWithMedia#view',
+        media: { $type: 'app.bsky.embed.video#view' },
+        record: { record: { $type: 'app.bsky.embed.record#viewNotFound', uri: 'at://x/app.bsky.feed.post/1' } },
+      },
+    } as never
+    expect(toPostSummary(videoWithQuote).hasVideo).toBe(true)
+  })
+
   it('record embed(引用)があればquotedPostを設定する', () => {
     const quoted = {
       ...rawPostView,
@@ -158,6 +170,56 @@ describe('toPostSummary', () => {
       author: expect.objectContaining({ handle: 'carol.bsky.social' }),
       text: 'quoted text',
       createdAt: '2026-08-01T00:00:03.000Z',
+    })
+  })
+
+  describe('引用元に付いているもの', () => {
+    const quoteWith = (embeds: unknown[], text = '') =>
+      toPostSummary({
+        ...rawPostView,
+        embed: {
+          $type: 'app.bsky.embed.record#view',
+          record: {
+            $type: 'app.bsky.embed.record#viewRecord',
+            uri: 'at://did:plc:xyz/app.bsky.feed.post/quoted1',
+            cid: 'bafyquoted1',
+            author: rawAuthor,
+            value: { text, createdAt: '2026-08-01T00:00:03.000Z' },
+            embeds,
+          },
+        },
+      } as never).quotedPost
+    const image = { thumb: 't', fullsize: 'f', alt: '' }
+
+    it('リンクカードを取り出す(本文が空でリンクだけの引用元でも中身が分かるように)', () => {
+      const q = quoteWith([
+        { $type: 'app.bsky.embed.external#view', external: { uri: 'https://example.com/a', title: '記事', description: '説明', thumb: 'x' } },
+      ])
+      expect(q?.status === 'available' && q.linkCard).toEqual({ uri: 'https://example.com/a', title: '記事', description: '説明' })
+    })
+
+    it('画像・動画・さらに引用があれば印を付ける', () => {
+      const label = (embeds: unknown[]) => {
+        const q = quoteWith(embeds)
+        return q?.status === 'available' ? q.mediaLabel : 'x'
+      }
+      expect(label([{ $type: 'app.bsky.embed.images#view', images: [image, image] }])).toBe('[画像2枚]')
+      expect(label([{ $type: 'app.bsky.embed.video#view' }])).toBe('[動画]')
+      expect(label([{ $type: 'app.bsky.embed.record#view', record: { $type: 'app.bsky.embed.record#viewRecord' } }])).toBe('[引用]')
+      expect(
+        label([
+          {
+            $type: 'app.bsky.embed.recordWithMedia#view',
+            media: { $type: 'app.bsky.embed.video#view' },
+            record: { record: { $type: 'app.bsky.embed.record#viewRecord' } },
+          },
+        ]),
+      ).toBe('[動画] [引用]')
+    })
+
+    it('何も付いていなければ印もリンクカードもない', () => {
+      const q = quoteWith([], 'text')
+      expect(q?.status === 'available' && [q.mediaLabel, q.linkCard]).toEqual([undefined, undefined])
     })
   })
 

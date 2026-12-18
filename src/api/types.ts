@@ -13,7 +13,16 @@ export interface ImageAttachment {
 }
 
 export type QuotedPost =
-  | { status: 'available'; author: Author; text: string; createdAt: string }
+  | {
+      status: 'available'
+      author: Author
+      text: string
+      createdAt: string
+      // 引用元に付いているリンクカード
+      linkCard?: LinkCard
+      // 引用元に付いている画像・動画・引用の印(例: "[画像2枚]" "[動画] [引用]")
+      mediaLabel?: string
+    }
   | { status: 'not-found' }
   | { status: 'blocked' }
   | { status: 'detached' }
