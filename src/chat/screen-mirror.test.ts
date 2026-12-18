@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ScreenMirror } from './screen-mirror.js'
+import { ScreenMirror, withUnpooledBuffers } from './screen-mirror.js'
 import { selectedText } from './selection.js'
 
 async function mirrorOf(text: string, cols = 20, rows = 4) {
@@ -8,6 +8,23 @@ async function mirrorOf(text: string, cols = 20, rows = 4) {
   await m.whenIdle()
   return m
 }
+
+describe('withUnpooledBuffers', () => {
+  it('中では小さいBufferもプールの途中に置かれず、終われば元のプールの大きさに戻す', () => {
+    Buffer.from('x'.repeat(100))
+    expect(Buffer.from('QUJD', 'base64').byteOffset).toBeGreaterThan(0)
+    const saved = Buffer.poolSize
+    const offset = withUnpooledBuffers(() => Buffer.from('QUJD', 'base64').byteOffset)
+    expect(offset).toBe(0)
+    expect(Buffer.poolSize).toBe(saved)
+  })
+
+  it('中で例外が起きてもプールの大きさを戻す', () => {
+    const saved = Buffer.poolSize
+    expect(() => withUnpooledBuffers(() => { throw new Error('boom') })).toThrow('boom')
+    expect(Buffer.poolSize).toBe(saved)
+  })
+})
 
 describe('ScreenMirror', () => {
   it('書き出された文字をマス目として読める(全角・絵文字は2マス)', async () => {

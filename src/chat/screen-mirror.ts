@@ -1,6 +1,26 @@
+import { createRequire } from 'node:module'
 import xterm from '@xterm/headless'
-import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes'
 import type { Cell, Grid, Span } from './selection.js'
+
+// fnを実行する間だけ、Bufferが共有の領域(プール)を使わないようにする。
+// 小さいBufferはプールの途中に置かれ(byteOffsetが0でない)、.bufferを先頭から読む処理が別のデータを読んでしまうため
+export function withUnpooledBuffers<T>(fn: () => T): T {
+  const saved = Buffer.poolSize
+  Buffer.poolSize = 0
+  try {
+    return fn()
+  } finally {
+    Buffer.poolSize = saved
+  }
+}
+
+// @xterm/addon-unicode-graphemes(0.4.0)は読み込み時に文字幅の表をbase64から展開するが、
+// Buffer.from(…, 'base64') の結果を new DataView(data.buffer) で先頭から読む(byteOffsetを見ない)。
+// それまでにプールが使われていると表の見出しを読み違え、"Data error"で読み込みに失敗したり、巨大な領域を確保したりする。
+// 読み込む間だけプールを使わせず、専用の領域に展開させる
+const { UnicodeGraphemesAddon } = withUnpooledBuffers(
+  () => createRequire(import.meta.url)('@xterm/addon-unicode-graphemes') as typeof import('@xterm/addon-unicode-graphemes'),
+)
 
 // Inkは描いた画面の中身を外へ出さないので、端末へ書き出したものを画面外の仮想端末(xterm)にも流し、
 // 「いま画面のどのマスに何が出ているか」をそこから読む。マウスでの選択・リンクのクリックに使う。
